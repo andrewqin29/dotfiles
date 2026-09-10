@@ -19,7 +19,13 @@ if command -v tree-sitter >/dev/null; then
 fi
 if command -v rust-analyzer >/dev/null; then rust-analyzer --version || failed=1; fi
 if [ -n "${WSL_INTEROP:-}" ] || { [ -r /proc/sys/kernel/osrelease ] && grep -qi microsoft /proc/sys/kernel/osrelease; }; then
-  if command -v win32yank.exe >/dev/null && win32yank.exe --version; then
+  # win32yank 0.1.1 has no --version flag. With no arguments it prints
+  # usage and exits nonzero, without opening the Windows clipboard.
+  clipboard_usage=""
+  if command -v win32yank.exe >/dev/null; then
+    clipboard_usage="$(win32yank.exe 2>&1 || true)"
+  fi
+  if [[ "$clipboard_usage" == *"Usage:"* && "$clipboard_usage" == *"win32yank -o [--lf]"* && "$clipboard_usage" == *"win32yank -i [--crlf]"* ]]; then
     echo 'OK Windows clipboard helper can execute (clipboard contents were not accessed).'
   else echo 'WSL clipboard helper cannot execute; check Windows executable interop.'; failed=1; fi
 fi
