@@ -1,0 +1,32 @@
+{
+  "nvim": {
+    "x86_64": {
+      "url": "https://github.com/neovim/neovim/releases/download/v0.12.4/nvim-linux-x86_64.tar.gz",
+      "sha256": "012bf3fcac5ade43914df3f174668bf64d05e049a4f032a388c027b1ebd78628"
+    },
+    "aarch64": {
+      "url": "https://github.com/neovim/neovim/releases/download/v0.12.4/nvim-linux-arm64.tar.gz",
+      "sha256": "ceb7e88c6b681f0515d135dcdfad54f5eb4373b25ce6172197cd9a69c758063f"
+    }
+  },
+  "treesitter": {
+    "x86_64": {
+      "url": "https://github.com/tree-sitter/tree-sitter/releases/download/v0.26.12/tree-sitter-linux-x64.gz",
+      "sha256": "d00ac0daefc4bf8c4b57842a5c0509927232faad1d83157b64fbad4e2e8d9a8b"
+    },
+    "aarch64": {
+      "url": "https://github.com/tree-sitter/tree-sitter/releases/download/v0.26.12/tree-sitter-linux-arm64.gz",
+      "sha256": "cfbf3d9aad8e326878ab1846885a9c2b782a0333273591616f34bf556d525586"
+    }
+  },
+  "lazygit": {
+    "x86_64": {
+      "url": "https://github.com/jesseduffield/lazygit/releases/download/v0.65.0/lazygit_0.65.0_linux_x86_64.tar.gz",
+      "sha256": "44d8e7dd1484b4a66e191bd4ab25a71e8b4b3a65ab122f838e65677ef58c5506"
+    },
+    "aarch64": {
+      "url": "https://github.com/jesseduffield/lazygit/releases/download/v0.65.0/lazygit_0.65.0_linux_arm64.tar.gz",
+      "sha256": "d954a09c128bd37b2bd0d254308474e87de3729cfe0e37f5b46a49357a4fe257"
+    }
+  }
+}
