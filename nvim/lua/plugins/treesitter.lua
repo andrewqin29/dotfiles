@@ -5,7 +5,7 @@ return {
   build = ":TSUpdate",
   config = function()
     require("nvim-treesitter").setup({})
-    -- scripts/restore.sh installs config/parsers.lua synchronously.
+    -- Parsers listed in config/parsers.lua can be installed with :TSInstall.
     vim.api.nvim_create_autocmd("FileType", {
       group = vim.api.nvim_create_augroup("DotfilesTreesitter", { clear = true }),
       callback = function(args)

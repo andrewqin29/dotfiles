@@ -19,7 +19,7 @@ if vim.fn.has("wsl") == 1 then
     vim.g.clipboard = "wl-copy"
   else
     vim.schedule(function()
-      vim.notify("WSL clipboard helper missing. Run dotfiles/install.sh, then :checkhealth vim.provider", vim.log.levels.WARN)
+      vim.notify("WSL clipboard helper missing. Install win32yank.exe, then run :checkhealth vim.provider", vim.log.levels.WARN)
     end)
   end
 end
