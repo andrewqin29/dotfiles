@@ -12,6 +12,7 @@
 - Installer preserved an existing config in a timestamped backup; repeating it kept
   the same symlink and did not create a second config backup.
 - Bash syntax and Python syntax checked.
+- Applied to the live Mac config with backups; plugin/parser restore and doctor passed.
 
 The Ubuntu GitHub Actions workflow is the clean Linux installation check.
 Its result is visible under the repository's Actions tab. Windows clipboard

@@ -16,20 +16,26 @@ installed locally on each machine, never copied from macOS to Linux.
    Restart if requested, launch Ubuntu, and create your Linux user. Run the
    remaining shell commands **inside Ubuntu**, as that normal user.
 
-2. Clone this repository into your Linux home directory (`~/dotfiles`, not
-   `/mnt/c/...`). Install Git first if needed: `sudo apt update && sudo apt install -y git`.
-   Use this repository's GitHub **Code** button to copy its clone URL. Private
-   repositories require your GitHub SSH key or an authenticated HTTPS helper;
-   a GitHub account password cannot be used for Git HTTPS authentication.
+2. Clone this private repository into your Linux home directory (`~/dotfiles`,
+   not `/mnt/c/...`). Sign in once using GitHub CLI's browser/device flow:
 
    ```bash
-   cd ~
-   git clone git@github.com:andrewqin29/dotfiles.git dotfiles
+   sudo apt update && sudo apt install -y git gh
+   gh auth login --hostname github.com --git-protocol https --web
+   gh repo clone andrewqin29/dotfiles ~/dotfiles
    cd ~/dotfiles
    bash install.sh
    source shell/env.sh
    nvim
    ```
+
+   Follow the login instructions and authorize Git access when prompted. If
+   Ubuntu cannot open a browser, open the displayed URL in your Windows browser
+   and enter the displayed code. If you already configured a GitHub SSH key
+   inside WSL, you can instead use
+   `git clone git@github.com:andrewqin29/dotfiles.git ~/dotfiles`.
+   If `~/dotfiles` is an existing clone of this repo, use `git pull --ff-only`
+   there instead of cloning; commit or stash any local edits first.
 
    The installer uses sudo only for apt packages. Neovim 0.12.4,
    tree-sitter CLI 0.26.12, and LazyGit 0.65.0 are installed under

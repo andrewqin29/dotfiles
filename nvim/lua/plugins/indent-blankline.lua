@@ -4,7 +4,7 @@ return {
   config = function()
     require("ibl").setup({
       indent = { char = "│" },
-      scope = { enabled = false },  
+      scope = { enabled = false },
     })
   end,
 }
