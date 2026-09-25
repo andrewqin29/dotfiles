@@ -1,0 +1,19 @@
+# Keep the system defaults (Home/End/Delete keys etc.)
+$include /etc/inputrc
+
+# Vi-style command-line editing: start in insert mode, Esc for normal mode
+set editing-mode vi
+set keyseq-timeout 10
+
+# Show the mode via cursor shape: bar in insert mode, block in normal mode
+set show-mode-in-prompt on
+set vi-ins-mode-string \1\e[6 q\2
+set vi-cmd-mode-string \1\e[2 q\2
+
+# Keep Ctrl-l for clearing the screen in both modes
+$if mode=vi
+set keymap vi-insert
+"\C-l": clear-screen
+set keymap vi-command
+"\C-l": clear-screen
+$endif
