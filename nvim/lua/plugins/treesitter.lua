@@ -4,8 +4,14 @@ return {
   lazy = false,
   build = ":TSUpdate",
   config = function()
-    require("nvim-treesitter").setup({})
-    -- Parsers listed in config/parsers.lua can be installed with :TSInstall.
+    local ts = require("nvim-treesitter")
+    ts.setup({})
+    -- Install any parsers from config/parsers.lua missing on this machine.
+    local installed = ts.get_installed()
+    local missing = vim.tbl_filter(function(lang)
+      return not vim.list_contains(installed, lang)
+    end, require("config.parsers"))
+    if #missing > 0 then ts.install(missing) end
     vim.api.nvim_create_autocmd("FileType", {
       group = vim.api.nvim_create_augroup("DotfilesTreesitter", { clear = true }),
       callback = function(args)

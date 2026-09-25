@@ -48,8 +48,15 @@ return {
     dashboard.section.footer.opts.position = "center"
     dashboard.section.footer.opts.hl = "AlphaFooter"
 
-    -- live clock: rewrite the footer's version·time line every second
-    vim.fn.timer_start(1000, function()
+    -- live clock: rewrite the footer's version·time line every second,
+    -- stopping once the dashboard buffer is gone
+    local clock = vim.uv.new_timer()
+    vim.api.nvim_create_autocmd("User", {
+      pattern = "AlphaClosed",
+      once = true,
+      callback = function() clock:stop(); clock:close() end,
+    })
+    clock:start(1000, 1000, function()
       vim.schedule(function()
         for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
           local buf = vim.api.nvim_win_get_buf(win)
@@ -70,7 +77,7 @@ return {
           ::continue::
         end
       end)
-    end, { ["repeat"] = -1 })
+    end)
 
     -- vertically center the whole dashboard block
     dashboard.opts.layout = {

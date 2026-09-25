@@ -73,10 +73,6 @@ vim.keymap.set("n", "<C-j>", "<C-w>j")
 vim.keymap.set("n", "<C-k>", "<C-w>k")
 vim.keymap.set("n", "<C-l>", "<C-w>l")
 
--- buffer nav
-vim.keymap.set("n", "bn", ":bn<Cr>")
-vim.keymap.set("n", "bN", ":bN<Cr>")
-
 -- timeouts
 vim.opt.timeout = true
 vim.opt.timeoutlen = 300
