@@ -22,7 +22,11 @@ return {
           return
         end
         local lang = vim.treesitter.language.get_lang(vim.bo[args.buf].filetype)
-        if lang and pcall(vim.treesitter.language.add, lang) then
+        if not lang then return end
+        -- language.add() returns nil (it does not throw) when no parser exists,
+        -- so pcall's status alone does not mean the parser loaded.
+        local ok, added = pcall(vim.treesitter.language.add, lang)
+        if ok and added then
           vim.treesitter.start(args.buf, lang)
           if vim.treesitter.query.get(lang, "indents") then
             vim.bo[args.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
