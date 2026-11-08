@@ -84,6 +84,20 @@ vim.opt.guicursor = "n-v-c:block,i-ci-ve:ver25,r-cr:hor20,o:hor50"
 
 -- clipboard
 vim.opt.clipboard = "unnamedplus"
+-- SUPER + C copies the visual selection. It arrives as Ctrl+Shift+C, which Ghostty
+-- passes on when it has no selection of its own (see ~/.config/ghostty/config).
+vim.keymap.set("x", "<C-S-c>", '"+y', { desc = "Copy selection to clipboard" })
 
 -- nofold
 vim.opt.foldenable = false
+
+-- no tildes on the empty lines past the end of a buffer, and no dashes filling
+-- the lines a diff shows only on the other side
+vim.opt.fillchars:append({ eob = " ", diff = " " })
+
+-- No command line row until you type : or /. Messages show in a small window
+-- that disappears after a few seconds instead of taking a row (g< shows the
+-- full message history). ui2 is experimental in nvim 0.12; delete these lines
+-- to go back to the usual command line.
+vim.opt.cmdheight = 0
+require("vim._core.ui2").enable({ msg = { targets = "msg" } })

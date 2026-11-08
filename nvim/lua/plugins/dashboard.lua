@@ -6,15 +6,59 @@ return {
     local alpha = require("alpha")
     local dashboard = require("alpha.themes.dashboard")
 
-    -- pastel accents: header art pinkish-red, button keys pink
-    vim.api.nvim_set_hl(0, "AlphaHeader",   { fg = "#f2aeb1" })
-    vim.api.nvim_set_hl(0, "AlphaShortcut", { fg = "#f4c2c2", bold = true })
-    vim.api.nvim_set_hl(0, "AlphaFooter",   { fg = "#b2b2ba" })
+    local colors = require("config.starry_night")
+    vim.api.nvim_set_hl(0, "AlphaShortcut", { fg = colors.gold, bold = true })
+    vim.api.nvim_set_hl(0, "AlphaButtons",  { fg = colors.pale })
+    vim.api.nvim_set_hl(0, "AlphaFooter",   { fg = colors.moon })
 
-    -- header from assets/header.txt (replace with your own art)
-    dashboard.section.header.val = vim.fn.readfile(vim.fn.stdpath("config") .. "/assets/header.txt")
-    dashboard.section.header.opts.hl = "AlphaHeader"
-    dashboard.section.header.opts.position = "center"
+    -- Alpha can't display ANSI colors, so turn the art into plain lines plus a
+    -- highlight for each run of color. Rounding the colors keeps the number of
+    -- highlight groups down without visibly changing the picture.
+    local function load_art(path)
+      local art = { lines = {}, highlights = {}, width = 0 }
+      for _, ansi in ipairs(vim.fn.readfile(path)) do
+        local chars, spans, col = {}, {}, 0
+        for r, g, b, char in ansi:gmatch("\27%[38;2;(%d+);(%d+);(%d+)m(.-)\27%[0m") do
+          local hex = string.format("%02x%02x%02x", bit.bor(bit.band(r, 0xF0), 8),
+            bit.bor(bit.band(g, 0xF0), 8), bit.bor(bit.band(b, 0xF0), 8))
+          local group = "AlphaArt" .. hex
+          local last = spans[#spans]
+          if last and last[1] == group then
+            last[3] = col + #char
+          else
+            vim.api.nvim_set_hl(0, group, { fg = "#" .. hex })
+            spans[#spans + 1] = { group, col, col + #char }
+          end
+          chars[#chars + 1] = char
+          col = col + #char
+        end
+        art.lines[#art.lines + 1] = table.concat(chars)
+        art.highlights[#art.highlights + 1] = spans
+        art.width = math.max(art.width, col)
+      end
+      return art
+    end
+
+    local function dashboard_width()
+      for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+        if vim.bo[vim.api.nvim_win_get_buf(win)].filetype == "alpha" then
+          return vim.api.nvim_win_get_width(win)
+        end
+      end
+      return vim.api.nvim_win_get_width(0)
+    end
+
+    -- Built on first draw, because this file also runs when opening a file
+    -- directly. Hidden in panes too narrow to fit it.
+    local art
+    local header = {
+      type = "group",
+      val = function()
+        art = art or load_art(vim.fn.stdpath("config") .. "/assets/starry_night.ans")
+        if dashboard_width() < art.width then return {} end
+        return { { type = "text", val = art.lines, opts = { hl = art.highlights, position = "center" } } }
+      end,
+    }
 
     dashboard.section.buttons.val = {
       dashboard.button("f", "Find file", ":Telescope find_files hidden=true no_ignore=true<CR>"),
@@ -26,10 +70,11 @@ return {
     }
     for _, b in ipairs(dashboard.section.buttons.val) do
       b.opts.position = "center"
+      b.opts.hl = "AlphaButtons"
       b.opts.hl_shortcut = "AlphaShortcut"
     end
 
-    -- footer: centered quote, then a live version · time line (light grey)
+    -- footer: centered quote, then a live version · time line
     local ver = vim.version()
     local ver_str = "nvim " .. tostring(ver.major) .. "." .. tostring(ver.minor) .. "." .. tostring(ver.patch)
     local q1 = "An idiot in motion goes further than"
@@ -85,7 +130,7 @@ return {
       {
         type = "group",
         val = {
-          dashboard.section.header,
+          header,
           { type = "padding", val = 2 },
           dashboard.section.buttons,
           dashboard.section.footer,

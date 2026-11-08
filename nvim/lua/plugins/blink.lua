@@ -11,6 +11,12 @@ return {
     },
   },
   opts = {
+    -- No completion popup while writing LaTeX. The rest is blink's own default.
+    enabled = function()
+      return not vim.tbl_contains({ "tex", "plaintex", "bib" }, vim.bo.filetype)
+        and vim.bo.buftype ~= "prompt"
+        and vim.b.completion ~= false
+    end,
     fuzzy = { implementation = "prefer_rust" },
     keymap = {
       preset = "default",

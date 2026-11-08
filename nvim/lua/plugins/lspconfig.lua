@@ -2,7 +2,7 @@ return {
   "neovim/nvim-lspconfig",
   event = { "BufReadPre", "BufNewFile" },
   config = function()
-    local servers = { "rust_analyzer", "clangd", "pyright" }
+    local servers = { "rust_analyzer", "clangd", "pyright", "texlab" }
     for _, server in ipairs(servers) do
       vim.lsp.config(server, {
         capabilities = require("blink.cmp").get_lsp_capabilities(),

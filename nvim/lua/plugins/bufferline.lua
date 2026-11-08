@@ -6,7 +6,7 @@ return {
     options = {
       diagnostics = "nvim_lsp",  -- show LSP errors on the tab
       offsets = {
-        { filetype = "neo-tree", text = "File Explorer", highlight = "Directory", separator = true },
+        { filetype = "neo-tree", text = "", separator = true },
       },
     },
   },
