@@ -1,0 +1,100 @@
+#!/bin/bash
+# LaTeX workspace: Neovim here, live PDF in Zathura on the right.
+#   texwork ma5ps3      Open ~/latex/ma5ps3/main.tex, copying it from
+#                       ~/latex/template/main.tex if it's new
+#   texwork acm116 ps4  Same for ~/latex/acm116/ps4/main.tex, or ~/latex/ps4/main.tex
+#                       if there's no acm116 folder
+#   texwork file.tex    Open an existing file
+# The `latex` alias in bash/aliases points here; `command latex` runs real LaTeX.
+set -euo pipefail
+
+root=${LATEX_ROOT:-$HOME/latex}
+editor_percent=60
+
+usage() {
+  echo "Usage: texwork <project> | <folder> <project> | <file.tex>" >&2
+  echo "For the real LaTeX program, run: command latex" >&2
+  exit 2
+}
+
+# Once VimTeX opens Zathura, give the editor its share of the width and return
+# focus to it. Runs in the background because Neovim takes over this process.
+fit_viewer() {
+  local editor=$1 workspace=$2 known=$3 viewer clients editor_width viewer_width editor_y viewer_y delta
+  local deadline=$((SECONDS + 120))
+
+  while ((SECONDS < deadline)); do
+    viewer=$(hyprctl clients -j | jq -r --argjson ws "$workspace" --argjson known "$known" '
+      [.[] | select(.class == "org.pwmt.zathura" and .workspace.id == $ws)
+           | select(.address as $a | $known | index($a) | not)][0].address // empty')
+    if [[ -n $viewer ]]; then
+      sleep 0.3
+      clients=$(hyprctl clients -j)
+      editor_width=$(jq -r --arg a "$editor" '.[] | select(.address == $a) | .size[0]' <<<"$clients")
+      viewer_width=$(jq -r --arg a "$viewer" '.[] | select(.address == $a) | .size[0]' <<<"$clients")
+      editor_y=$(jq -r --arg a "$editor" '.[] | select(.address == $a) | .at[1]' <<<"$clients")
+      viewer_y=$(jq -r --arg a "$viewer" '.[] | select(.address == $a) | .at[1]' <<<"$clients")
+      if [[ $editor_y == "$viewer_y" ]]; then
+        delta=$(((editor_width + viewer_width) * editor_percent / 100 - editor_width))
+        hyprctl dispatch "hl.dsp.window.resize({ x = $delta, y = 0, relative = true, window = \"address:$editor\" })" >/dev/null
+      fi
+      hyprctl dispatch "hl.dsp.focus({ window = \"address:$editor\" })" >/dev/null
+      return
+    fi
+    sleep 0.2
+  done
+
+  # No PDF in time (the first compile failed): don't leave the split direction
+  # waiting for whichever window opens next.
+  hyprctl dispatch 'hl.dsp.layout("preselect x")' >/dev/null
+}
+
+valid_name() {
+  [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]
+}
+
+(($# == 1 || $# == 2)) || usage
+
+if [[ $# == 1 && $1 == *.tex ]]; then
+  if [[ ! -f $1 ]]; then
+    echo "texwork: no such file: $1" >&2
+    exit 1
+  fi
+  dir=$(dirname "$1")
+  file=$(basename "$1")
+else
+  valid_name "$1" || usage
+  dir=$root/$1
+  if (($# == 2)); then
+    valid_name "$2" || usage
+    # Without that folder, the project goes directly in the root.
+    if [[ -d $dir ]]; then
+      dir=$dir/$2
+    else
+      dir=$root/$2
+    fi
+  fi
+  file=main.tex
+  if [[ ! -e $dir/$file ]]; then
+    template=$root/template/main.tex
+    if [[ ! -f $template ]]; then
+      echo "texwork: no template at $template" >&2
+      exit 1
+    fi
+    mkdir -p "$dir"
+    cp "$template" "$dir/$file"
+  fi
+fi
+
+cd "$dir"
+
+# Only dwindle has preselect; other layouts show an error for it.
+if [[ $(hyprctl activeworkspace -j | jq -r '.tiledLayout') == "dwindle" ]]; then
+  active=$(hyprctl activewindow -j)
+  known=$(hyprctl clients -j | jq -c '[.[] | select(.class == "org.pwmt.zathura") | .address]')
+  hyprctl dispatch 'hl.dsp.layout("preselect r")' >/dev/null
+  fit_viewer "$(jq -r '.address' <<<"$active")" "$(jq -r '.workspace.id' <<<"$active")" "$known" </dev/null >/dev/null 2>&1 &
+  disown
+fi
+
+exec nvim "+VimtexCompile" "$file"

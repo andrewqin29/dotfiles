@@ -1,0 +1,25 @@
+# Sourced from ~/.bashrc in interactive shells only.
+
+# An alias rather than a script named latex, so tools that call the real latex
+# program keep working. Use `command latex` to run it yourself.
+alias latex='texwork'
+
+alias vim='nvim'
+
+# Open PDFs in Zathura to the right, leaving this terminal free.
+pdf() {
+  local file
+  for file in "$@"; do
+    if [[ ! -e $file ]]; then
+      echo "pdf: no such file: $file" >&2
+      return 1
+    fi
+  done
+
+  # Only dwindle has preselect; other layouts show an error for it.
+  if [[ $(hyprctl activeworkspace -j | jq -r '.tiledLayout') == "dwindle" ]]; then
+    hyprctl dispatch 'hl.dsp.layout("preselect r")' >/dev/null
+  fi
+
+  setsid -f zathura "$@" >/dev/null 2>&1
+}

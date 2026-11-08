@@ -1,0 +1,7 @@
+# Fit the page to the window width and scroll, instead of showing a whole page
+# with empty space on both sides.
+set adjust-open "width"
+
+# Zathura restores each file's saved zoom over adjust-open. Without a history,
+# every PDF opens fitted to width, but none reopen at their last page.
+set database "null"
