@@ -1,0 +1,13 @@
+#!/bin/bash
+# Runs in place of Omarchy's launcher, because ~/.bash_profile puts this folder
+# first on PATH. It runs Omarchy's own launcher with the terminal command swapped
+# for the Monet screensaver. If an update changes that line, nothing matches and
+# the stock screensaver runs instead.
+#
+# On a 2560x1440 screen at 1.6x scale, this font gives 8x17 pixel cells, which
+# leaves spare pixels at the bottom. One more pixel makes them 8x18, which divides
+# the screen exactly into the 320x80 grid the art is built for.
+
+screensaver=$(dirname "$(dirname "$(realpath "$0")")")/monet-screensaver
+
+exec bash <(sed "s|--font-size=18 -e omarchy-screensaver|--font-size=6.23 --adjust-cell-height=1 -e $screensaver|" /usr/bin/omarchy-launch-screensaver) "$@"

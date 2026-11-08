@@ -1,0 +1,13 @@
+# slug	region	gravity	contrast limit	saturation	image, relative to ~/pictures
+# "region" optionally selects part of the image first, in pixels; "-" uses it all.
+# The result is cropped to fill the screen. Higher contrast limits bring out more
+# detail, and saturation is a percentage.
+an-orchard-in-spring	-	center	2.5	150	monet_v2/an-orchard-in-spring(1).jpg!Large.jpg
+charing-cross-bridge	-	center	2.5	140	monet_v2/Claude_Monet_-_Charing_Cross_Bridge_(Saint_Louis).jpg
+poppy-field	-	center	2.5	170	monet_v2/Claude_Monet_-_Poppy_Field_-_Google_Art_Project.jpg
+seine-at-lavacourt	-	center	2.5	150	monet_v2/Claude_Monet,_sunset-on-the-seine-at-lavacourt-winter-effect.jpg
+artists-garden	-	center	2.5	160	monet_v2/Claude_Monet_-_The_Artist’s_Garden_in_Giverny_-_1983.7.12_-_Yale_University_Art_Gallery.jpg
+woman-with-parasol	942x530+169+150	center	2.5	150	monet_v2/Claude_Monet_-_Woman_with_a_Parasol_-_Madame_Monet_and_Her_Son_-_Google_Art_Project.jpg
+impression-sunrise	-	center	3	170	monet_v2/Monet_-_Impression,_Sunrise.jpg
+artists-garden-at-giverny	-	center	2.5	150	monet_v2/the-artists-garden-at-giverny.jpg
+terrace-at-seaside	-	center	2.5	160	monet/terrace-at-seaside.jpg
