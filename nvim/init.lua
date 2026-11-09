@@ -41,9 +41,14 @@ vim.opt.incsearch = true
 vim.opt.hlsearch = true
 vim.keymap.set("n", "<Esc>", function()
   vim.cmd("nohlsearch")
-  -- close any floating window (LSP hover, signature help) in this tab
+  -- close any floating window (LSP hover, signature help) in this tab, but not
+  -- the one you're in or markdown reading mode's column and backdrop
+  -- (notedown's reading mode)
+  local current = vim.api.nvim_get_current_win()
   for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-    if vim.api.nvim_win_get_config(win).relative ~= "" then
+    local ft = vim.bo[vim.api.nvim_win_get_buf(win)].filetype
+    if vim.api.nvim_win_get_config(win).relative ~= "" and win ~= current
+        and not vim.w[win].notedown_reading and ft ~= "snacks_win_backdrop" then
       vim.api.nvim_win_close(win, true)
     end
   end

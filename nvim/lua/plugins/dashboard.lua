@@ -11,30 +11,54 @@ return {
     vim.api.nvim_set_hl(0, "AlphaButtons",  { fg = colors.pale })
     vim.api.nvim_set_hl(0, "AlphaFooter",   { fg = colors.moon })
 
+    -- The homepage picture. starry_night-braille.ans is Braille dots on shaded
+    -- cells, made with ~/dotfiles/screensaver/braille.py (97 columns, 25 rows);
+    -- starry_night-ascii.ans is the earlier ASCII version. Change this to switch.
+    local ART_FILE = "starry_night-braille.ans"
+
+    -- Rounded to 16 levels per channel, which keeps the number of highlight
+    -- groups down without visibly changing the picture.
+    local function rounded_hex(r, g, b)
+      return string.format("%02x%02x%02x", bit.bor(bit.band(r, 0xF0), 8),
+        bit.bor(bit.band(g, 0xF0), 8), bit.bor(bit.band(b, 0xF0), 8))
+    end
+
     -- Alpha can't display ANSI colors, so turn the art into plain lines plus a
-    -- highlight for each run of color. Rounding the colors keeps the number of
-    -- highlight groups down without visibly changing the picture.
+    -- highlight for each run of color. Each cell has a text color (38;2) and,
+    -- in the Braille art, a background color (48;2) too.
     local function load_art(path)
       local art = { lines = {}, highlights = {}, width = 0 }
       for _, ansi in ipairs(vim.fn.readfile(path)) do
-        local chars, spans, col = {}, {}, 0
-        for r, g, b, char in ansi:gmatch("\27%[38;2;(%d+);(%d+);(%d+)m(.-)\27%[0m") do
-          local hex = string.format("%02x%02x%02x", bit.bor(bit.band(r, 0xF0), 8),
-            bit.bor(bit.band(g, 0xF0), 8), bit.bor(bit.band(b, 0xF0), 8))
-          local group = "AlphaArt" .. hex
+        local chars, spans, col, cells = {}, {}, 0, 0
+        for codes, char in ansi:gmatch("\27%[([%d;]+)m(.-)\27%[0m") do
+          local fg, bg
+          local n = vim.tbl_map(tonumber, vim.split(codes, ";"))
+          local i = 1
+          while i <= #n do
+            if (n[i] == 38 or n[i] == 48) and n[i + 1] == 2 then
+              local hex = rounded_hex(n[i + 2], n[i + 3], n[i + 4])
+              if n[i] == 38 then fg = hex else bg = hex end
+              i = i + 5
+            else
+              i = i + 1
+            end
+          end
+
+          local group = "AlphaArt" .. (fg or "none") .. (bg and ("_" .. bg) or "")
           local last = spans[#spans]
           if last and last[1] == group then
             last[3] = col + #char
           else
-            vim.api.nvim_set_hl(0, group, { fg = "#" .. hex })
+            vim.api.nvim_set_hl(0, group, { fg = fg and "#" .. fg, bg = bg and "#" .. bg })
             spans[#spans + 1] = { group, col, col + #char }
           end
           chars[#chars + 1] = char
-          col = col + #char
+          col = col + #char -- highlights are in bytes; a Braille character is 3
+          cells = cells + 1
         end
         art.lines[#art.lines + 1] = table.concat(chars)
         art.highlights[#art.highlights + 1] = spans
-        art.width = math.max(art.width, col)
+        art.width = math.max(art.width, cells)
       end
       return art
     end
@@ -54,7 +78,7 @@ return {
     local header = {
       type = "group",
       val = function()
-        art = art or load_art(vim.fn.stdpath("config") .. "/assets/starry_night.ans")
+        art = art or load_art(vim.fn.stdpath("config") .. "/assets/" .. ART_FILE)
         if dashboard_width() < art.width then return {} end
         return { { type = "text", val = art.lines, opts = { hl = art.highlights, position = "center" } } }
       end,

@@ -34,5 +34,7 @@ return {
       end,
     })
     vim.cmd.colorscheme("rose-pine")
+    -- (Markdown notes keep bold and italic: notedown sets them for markdown's
+    -- inline text only.)
   end,
 }
