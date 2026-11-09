@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Connect to a Bluetooth speaker whenever it is switched on, as Windows does.
+
+Linux only reconnects a device by itself after the link drops unexpectedly, and
+the speaker doesn't reach out on its own when switched on. So while it isn't
+connected, ask for a connection every RETRY_SECONDS: an attempt on a speaker
+that's off just fails, and the first one after it is switched on connects.
+
+Disconnecting it from this computer yourself pauses this until you connect it
+again (or Bluetooth is turned off and on), so it doesn't grab the speaker back.
+
+Usage: bt-autoconnect [ADDRESS]  (default: the WONDERBOOM 4)
+Runs as the systemd user service bt-autoconnect.service.
+"""
+
+import sys
+
+from gi.repository import Gio, GLib
+
+ADDRESS = sys.argv[1] if len(sys.argv) > 1 else "10:94:97:63:87:53"
+RETRY_SECONDS = 20
+# Long enough for a speaker that's on to answer; one that's off fails sooner.
+CONNECT_TIMEOUT_MS = 15000
+
+ADAPTER = "/org/bluez/hci0"
+DEVICE = f"{ADAPTER}/dev_{ADDRESS.replace(':', '_')}"
+
+bus = Gio.bus_get_sync(Gio.BusType.SYSTEM)
+paused = False
+connecting = False
+
+
+def get(path, interface, name):
+    try:
+        reply = bus.call_sync("org.bluez", path, "org.freedesktop.DBus.Properties", "Get",
+                              GLib.Variant("(ss)", (interface, name)), None,
+                              Gio.DBusCallFlags.NONE, 5000, None)
+        return reply.unpack()[0]
+    except GLib.Error:
+        return None
+
+
+def connect_done(_bus, result):
+    global connecting
+    connecting = False
+    try:
+        bus.call_finish(result)
+        print(f"Connected to {ADDRESS}", flush=True)
+    except GLib.Error:
+        pass  # off, out of range, or busy: try again next time
+
+
+def try_connect():
+    global connecting
+    if (not paused and not connecting and get(ADAPTER, "org.bluez.Adapter1", "Powered")
+            and get(DEVICE, "org.bluez.Device1", "Paired")
+            and not get(DEVICE, "org.bluez.Device1", "Connected")):
+        connecting = True
+        bus.call("org.bluez", DEVICE, "org.bluez.Device1", "Connect", None, None,
+                 Gio.DBusCallFlags.NONE, CONNECT_TIMEOUT_MS, None, connect_done)
+    return True  # keep the timer running
+
+
+def on_disconnected(*args):
+    global paused
+    reason = args[5].unpack()[0]
+    if reason == "org.bluez.Reason.Local":
+        paused = True
+        print("Disconnected from this computer; pausing until it's connected again", flush=True)
+
+
+def on_properties_changed(_bus, _sender, path, _interface, _signal, params):
+    global paused
+    interface, changed, _ = params.unpack()
+    if path == DEVICE and interface == "org.bluez.Device1" and changed.get("Connected"):
+        paused = False
+    elif path == ADAPTER and interface == "org.bluez.Adapter1" and changed.get("Powered"):
+        paused = False
+
+
+bus.signal_subscribe("org.bluez", "org.bluez.Device1", "Disconnected", DEVICE, None,
+                     Gio.DBusSignalFlags.NONE, on_disconnected)
+bus.signal_subscribe("org.bluez", "org.freedesktop.DBus.Properties", "PropertiesChanged",
+                     None, None, Gio.DBusSignalFlags.NONE, on_properties_changed)
+
+try_connect()
+GLib.timeout_add_seconds(RETRY_SECONDS, try_connect)
+GLib.MainLoop().run()

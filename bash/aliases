@@ -6,7 +6,8 @@ alias latex='texwork'
 
 alias vim='nvim'
 
-# Open PDFs in Zathura to the right, leaving this terminal free.
+# Open PDFs in Zathura in place of this terminal: Zathura opens beside it, then
+# the terminal closes and Zathura takes over its space.
 pdf() {
   local file
   for file in "$@"; do
@@ -16,10 +17,20 @@ pdf() {
     fi
   done
 
-  # Only dwindle has preselect; other layouts show an error for it.
-  if [[ $(hyprctl activeworkspace -j | jq -r '.tiledLayout') == "dwindle" ]]; then
-    hyprctl dispatch 'hl.dsp.layout("preselect r")' >/dev/null
-  fi
-
+  local zathura_windows='[.[] | select(.class == "org.pwmt.zathura")] | length'
+  local before
+  before=$(hyprctl clients -j | jq "$zathura_windows")
   setsid -f zathura "$@" >/dev/null 2>&1
+
+  # Close only once Zathura's window is up, so it opens next to this terminal
+  # and inherits its place. If it never shows up, keep the terminal.
+  local i
+  for ((i = 0; i < 50; i++)); do
+    if (( $(hyprctl clients -j | jq "$zathura_windows") > before )); then
+      exit
+    fi
+    sleep 0.1
+  done
+  echo "pdf: Zathura didn't open a window; keeping this terminal" >&2
+  return 1
 }

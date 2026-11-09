@@ -51,10 +51,45 @@ local function resize(x)
   return hl.dsp.window.resize({ x = x, y = 0, relative = true }), expression
 end
 
+-- Bind a key that keeps acting while held: once on press, then every REPEAT_MS
+-- after it has been held for HOLD_DELAY_MS, until it is released. Hyprland's
+-- own repeating binds wait for the keyboard's repeat delay (250 ms), which
+-- also sets how soon held keys repeat when typing.
+local HOLD_DELAY_MS, REPEAT_MS = 500, 60
+
+local function rebind_held(keys, description, action)
+  -- Each press and release starts a new hold, which stops the old one's timers.
+  local hold = 0
+
+  local function step(this_hold)
+    if this_hold ~= hold then return end
+    action()
+    hl.timer(function() step(this_hold) end, { timeout = REPEAT_MS, type = "oneshot" })
+  end
+
+  local function press()
+    hold = hold + 1
+    local this_hold = hold
+    action()
+    hl.timer(function() step(this_hold) end, { timeout = HOLD_DELAY_MS, type = "oneshot" })
+  end
+
+  local function release()
+    hold = hold + 1
+  end
+
+  o.bind_expressions[press] = o.bind_expressions[action]
+  o.rebind(keys, description, press)
+  -- As in Omarchy's o.bind_hold: the release still counts when SUPER or
+  -- another key is let go first, and the key still reaches apps.
+  o.bind(keys, description .. " (stop)", release,
+    { release = true, transparent = true, ignore_mods = true, non_consuming = true })
+end
+
 -- Finer width resizing with SUPER + - and SUPER + = (Omarchy default: 100px).
--- Keycodes 20 and 21 are the - and = keys.
-o.rebind("SUPER + code:20", "Expand window left", nvim_or("minus", resize(-15)))
-o.rebind("SUPER + code:21", "Shrink window left", nvim_or("equal", resize(15)))
+-- Hold either key to keep resizing. Keycodes 20 and 21 are the - and = keys.
+rebind_held("SUPER + code:20", "Expand window left", nvim_or("minus", resize(-15)))
+rebind_held("SUPER + code:21", "Shrink window left", nvim_or("equal", resize(15)))
 
 -- Vim-style window focus.
 o.bind("SUPER + H", "Focus on left window", nvim_or("H", focus("l")))
