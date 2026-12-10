@@ -5,3 +5,7 @@ set adjust-open "width"
 # Zathura restores each file's saved zoom over adjust-open. Without a history,
 # every PDF opens fitted to width, but none reopen at their last page.
 set database "null"
+
+# Show the vertical scrollbar alongside the statusbar (the default is "s",
+# statusbar only), so pages can be scrolled by dragging.
+set guioptions "sv"

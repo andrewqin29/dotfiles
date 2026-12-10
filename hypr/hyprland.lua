@@ -27,3 +27,6 @@ require("default.hypr.toggles")
 
 -- Add any other personal Hyprland configuration below.
 -- o.window("qemu", { workspace = "5" })
+-- Keep focus in Neovim when saving a .tex file scrolls Zathura to the cursor
+-- (a synctex forward search makes Zathura ask to be focused).
+o.window("org.pwmt.zathura", { focus_on_activate = false })

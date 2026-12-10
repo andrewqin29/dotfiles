@@ -37,6 +37,14 @@ hl.config({
   decoration = {
     rounding = 0,
   },
+
+  -- The Dell drops HDMI for a moment on resume, which kills the shell's lock
+  -- surface; the shell relaunches and re-locks within ~8s. Show black instead
+  -- of Hyprland's "lockscreen died" failsafe for that window (default: 1000ms).
+  -- The session stays locked either way.
+  misc = {
+    lockdead_screen_delay = 12000,
+  },
 })
 
 -- https://wiki.hypr.land/Configuring/Basics/Variables/#decoration

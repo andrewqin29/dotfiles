@@ -46,9 +46,10 @@ local function focus(direction)
   return hl.dsp.focus({ direction = direction }), expression
 end
 
-local function resize(x)
-  local expression = ("hl.dsp.window.resize({ x = %d, y = 0, relative = true })"):format(x)
-  return hl.dsp.window.resize({ x = x, y = 0, relative = true }), expression
+local function resize(x, y)
+  y = y or 0
+  local expression = ("hl.dsp.window.resize({ x = %d, y = %d, relative = true })"):format(x, y)
+  return hl.dsp.window.resize({ x = x, y = y, relative = true }), expression
 end
 
 -- Bind a key that keeps acting while held: once on press, then every REPEAT_MS
@@ -57,9 +58,11 @@ end
 -- also sets how soon held keys repeat when typing.
 local HOLD_DELAY_MS, REPEAT_MS = 500, 60
 
+-- Each press and release starts a new hold, which stops the old one's timers.
+-- All held keys share the counter, so letting go of any of them stops the lot.
+local hold = 0
+
 local function rebind_held(keys, description, action)
-  -- Each press and release starts a new hold, which stops the old one's timers.
-  local hold = 0
 
   local function step(this_hold)
     if this_hold ~= hold then return end
@@ -90,6 +93,17 @@ end
 -- Hold either key to keep resizing. Keycodes 20 and 21 are the - and = keys.
 rebind_held("SUPER + code:20", "Expand window left", nvim_or("minus", resize(-15)))
 rebind_held("SUPER + code:21", "Shrink window left", nvim_or("equal", resize(15)))
+
+-- The same for height with SHIFT (Omarchy default: 100px).
+local function resize_height(y)
+  local action, expression = resize(0, y)
+  local function run() hl.dispatch(action) end
+  o.bind_expressions[run] = expression
+  return run
+end
+
+rebind_held("SUPER + SHIFT + code:20", "Shrink window up", resize_height(-15))
+rebind_held("SUPER + SHIFT + code:21", "Expand window down", resize_height(15))
 
 -- Vim-style window focus.
 o.bind("SUPER + H", "Focus on left window", nvim_or("H", focus("l")))

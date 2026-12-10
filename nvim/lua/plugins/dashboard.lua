@@ -101,18 +101,19 @@ return {
     -- footer: centered quote, then a live version · time line
     local ver = vim.version()
     local ver_str = "nvim " .. tostring(ver.major) .. "." .. tostring(ver.minor) .. "." .. tostring(ver.patch)
-    local q1 = "An idiot in motion goes further than"
-    local q2 = "a genius at rest."
+    local quote = "We can go up."
     local ver_line = ver_str .. " · 00:00:00"
-    -- individual window-centering: pre-pad shorter lines (alpha block-aligns)
-    local padq2 = string.rep(" ", math.floor((#q1 - #q2) / 2))
-    local padver = string.rep(" ", math.floor((#q1 - #ver_line) / 2))
+    -- individual window-centering: pre-pad the shorter line (alpha block-aligns)
+    local w = vim.fn.strdisplaywidth
+    local widest = math.max(w(quote), w(ver_line))
+    local function centered(line)
+      return string.rep(" ", math.floor((widest - w(line)) / 2)) .. line
+    end
     dashboard.section.footer.val = {
       "",
-      q1,
-      padq2 .. q2,
+      centered(quote),
       "",
-      padver .. ver_line,
+      centered(ver_line),
     }
     dashboard.section.footer.opts.position = "center"
     dashboard.section.footer.opts.hl = "AlphaFooter"
