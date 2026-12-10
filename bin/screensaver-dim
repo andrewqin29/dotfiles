@@ -1,0 +1,51 @@
+#!/bin/bash
+
+# Dims every monitor to minimum brightness while the Omarchy screensaver is up,
+# and restores each monitor's previous brightness when the screensaver exits.
+# Started from ~/.config/hypr/autostart.lua.
+
+class=org.omarchy.screensaver
+min_brightness=1%
+# Saved brightness per monitor; a file here means the monitor is currently dimmed.
+state_dir="${XDG_RUNTIME_DIR:-/tmp}/screensaver-dim"
+socket="$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock"
+
+# Only one watcher per session.
+exec {lock_fd}>"$state_dir.lock"
+flock -n "$lock_fd" || exit 0
+
+mkdir -p "$state_dir"
+
+screensaver_running() {
+  hyprctl clients -j | SCREENSAVER=$class jq -e 'any(.[]; .mapped and .class == env.SCREENSAVER)' >/dev/null
+}
+
+dim() {
+  local monitor brightness
+  compgen -G "$state_dir/*" >/dev/null && return
+
+  for monitor in $(hyprctl monitors -j | jq -r '.[].name'); do
+    brightness=$(omarchy-brightness-display --monitor "$monitor") || continue
+    echo "$brightness" >"$state_dir/$monitor"
+    omarchy-brightness-display --no-osd --monitor "$monitor" "$min_brightness" >/dev/null
+  done
+}
+
+restore() {
+  local file
+  for file in "$state_dir"/*; do
+    [[ -f $file ]] || continue
+    omarchy-brightness-display --no-osd --monitor "${file##*/}" "$(<"$file")%" >/dev/null
+    rm -f "$file"
+  done
+}
+
+# Recover if the watcher was restarted while the screens were dimmed.
+screensaver_running || restore
+
+socat -U - "UNIX-CONNECT:$socket" | while IFS= read -r line; do
+  case $line in
+  openwindow\>\>*,$class,*) dim ;;
+  closewindow\>\>*) screensaver_running || restore ;;
+  esac
+done

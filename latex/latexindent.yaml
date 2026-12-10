@@ -1,0 +1,2 @@
+# Indent with 4 spaces (latexindent's default is a tab), matching nvim's shiftwidth.
+defaultIndent: "    "

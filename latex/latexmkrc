@@ -1,0 +1,2 @@
+# Let every document find ~/latex/macros.sty (and any other .sty placed in ~/latex/)
+ensure_path('TEXINPUTS', "$ENV{HOME}/latex/");

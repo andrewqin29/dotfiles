@@ -4,41 +4,27 @@
     "layout": {
       "center": [
         {
-          "format": "MMM d dddd HH:mm",
+          "format": "MMM d dddd h:mm AP",
           "formatAlt": "d MMMM 'W'ww yyyy",
           "id": "omarchy.clock",
-          "verticalFormat": "HH\n—\nmm"
+          "verticalFormat": "h\n—\nmm"
         }
       ],
       "centerBegin": [
         {
-          "id": "omarchy.indicators"
+          "id": "omarchy.indicators",
+          "items": [
+            "ScreenRecording",
+            "RemoteSession",
+            "NightLight",
+            "Dnd",
+            "StayAwake"
+          ]
         }
       ],
       "centerEnd": [
         {
-          "cities": [
-            {
-              "name": "Pacific",
-              "zone": "US/Pacific"
-            },
-            {
-              "name": "New York",
-              "zone": "America/New_York"
-            },
-            {
-              "name": "London",
-              "zone": "Europe/London"
-            },
-            {
-              "name": "Tokyo",
-              "zone": "Asia/Tokyo"
-            }
-          ],
-          "id": "omarchy.elsewhen"
-        },
-        {
-          "id": "omarchy.weather"
+          "id": "andrewqin29.weather"
         },
         {
           "id": "omarchy.system-update"
@@ -50,6 +36,9 @@
         },
         {
           "id": "omarchy.workspaces"
+        },
+        {
+          "id": "andrewqin29.media"
         }
       ],
       "right": [
@@ -82,6 +71,14 @@
     },
     "position": "bottom"
   },
+  "cloneSourceRestores": [
+    "andrewqin29.notifications",
+    "andrewqin29.media"
+  ],
+  "disabledPlugins": [
+    "omarchy.notifications",
+    "omarchy.media"
+  ],
   "dock": {
     "pinned": [
       "org.gnome.Nautilus",
@@ -97,6 +94,10 @@
     "lock": 0,
     "screensaver": 600
   },
-  "plugins": [],
+  "plugins": [
+    {
+      "id": "andrewqin29.notifications"
+    }
+  ],
   "version": 1
 }
