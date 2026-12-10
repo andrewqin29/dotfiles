@@ -6,7 +6,8 @@
 # screen pixels. The default 320x80 grid matches the screensaver; fewer cells
 # give bigger cells and dots. Each grid size is saved as its own file, named
 # NAME-braille-COLUMNSxROWS.png (NAME defaults to the image's name), so sizes
-# can be compared.
+# can be compared. They go in this folder, under the theme's name; install.sh links
+# those folders into Omarchy's backgrounds.
 #
 # Options, as environment variables:
 #   GRAVITY      which part to keep (ImageMagick gravity: center by default,
@@ -51,7 +52,7 @@ tone=("${gray[@]}")
 dotfiles=$(dirname "$(dirname "$(realpath "$0")")")
 theme=$(< "$HOME/.local/state/omarchy/current/theme.name")
 name=${NAME:-$(basename "${image%.*}")}
-output=$HOME/.config/omarchy/backgrounds/$theme/$name-braille-${columns}x$rows.png
+output=$dotfiles/wallpaper/$theme/$name-braille-${columns}x$rows.png
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 

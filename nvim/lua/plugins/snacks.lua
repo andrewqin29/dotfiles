@@ -1,7 +1,5 @@
 -- snacks.nvim, for its image module only: images in markdown (typeset LaTeX,
--- mermaid diagrams, headings, pictures) through Ghostty's support for kitty's
--- graphics protocol. The notedown plugin (plugins/notedown.lua) sets up
--- how they look.
+-- diagrams, pictures) through Ghostty. notedown sets up how they look.
 return {
   "folke/snacks.nvim",
   priority = 1000,
@@ -11,9 +9,8 @@ return {
   },
   config = function(_, opts)
     require("snacks").setup(opts)
-    -- snacks renders images in every filetype with a tree-sitter images query
-    -- (latex, typst, html, ...), drawing typeset math over the source. Only
-    -- markdown should get them, so attach to markdown buffers alone.
+    -- snacks would also draw typeset math over the source of LaTeX, Typst,
+    -- HTML, and so on. Attach to markdown buffers alone.
     local doc = require("snacks.image.doc")
     local attach = doc.attach
     doc.attach = function(buf)

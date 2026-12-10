@@ -4,7 +4,7 @@ return {
   dependencies = { "nvim-tree/nvim-web-devicons" },
   opts = {
     options = {
-      diagnostics = "nvim_lsp",  -- show LSP errors on the tab
+      diagnostics = "nvim_lsp",
       offsets = {
         { filetype = "neo-tree", text = "", separator = true },
       },

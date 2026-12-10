@@ -1,22 +1,17 @@
 #!/bin/bash
-# SUPER + V in a terminal (see ~/.config/hypr/bindings.lua).
+# SUPER + V in a terminal (see hypr/bindings.lua): send Ctrl+V if the clipboard
+# holds an image, which apps such as Claude Code then read themselves, and the
+# terminal's Ctrl+Shift+V otherwise.
 #
-# Terminals paste text with Ctrl+Shift+V. An image can't be pasted as text, but
-# some terminal apps, such as Claude Code, read an image from the clipboard
-# themselves when they get a plain Ctrl+V. So send Ctrl+V when the clipboard
-# holds an image, and Ctrl+Shift+V otherwise.
-#
-# This runs outside Hyprland because wl-paste needs Hyprland to answer it,
-# which it can't while running a binding's code.
+# A script, because wl-paste needs an answer from Hyprland, which can't give one
+# while it's running a binding's Lua.
 
+mods="CTRL SHIFT"
 if wl-paste --list-types 2>/dev/null | grep -q '^image/'; then
   mods=CTRL
-else
-  mods="CTRL SHIFT"
 fi
 
-# Key down and up are sent separately, as in Omarchy's clipboard bindings,
-# because a single shortcut can leave synthetic keys stuck.
+# Press and release go separately because a single shortcut can leave keys stuck.
 hyprctl dispatch "hl.dsp.send_key_state({ mods = \"$mods\", key = \"V\", state = \"down\" })" >/dev/null
 sleep 0.05
 hyprctl dispatch "hl.dsp.send_key_state({ mods = \"$mods\", key = \"V\", state = \"up\" })" >/dev/null

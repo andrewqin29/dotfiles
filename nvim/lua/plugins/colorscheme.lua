@@ -18,12 +18,11 @@ return {
       -- it too faint on black.
       highlight_groups = {
         Visual = { bg = "#333333", inherit = false },
-        -- Rosé Pine's diff colors are mixed toward gray. Clearer green and red,
-        -- still dark enough to read text on.
+        -- Clearer green and red than Rosé Pine's, still dark enough to read text on.
         DiffAdd = { bg = "#123f24", inherit = false },
         DiffDelete = { bg = "#4d1520", inherit = false },
       },
-      -- Keep code text visually uniform across terminals and platforms.
+      -- No bold or italics in code (notedown sets its own for markdown).
       styles = {
         bold = false,
         italic = false,
@@ -34,7 +33,5 @@ return {
       end,
     })
     vim.cmd.colorscheme("rose-pine")
-    -- (Markdown notes keep bold and italic: notedown sets them for markdown's
-    -- inline text only.)
   end,
 }

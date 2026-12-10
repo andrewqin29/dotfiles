@@ -1,3 +1,8 @@
+local parsers = {
+  "rust", "c", "cpp", "python", "lua", "vim", "vimdoc", "query",
+  "bash", "markdown", "markdown_inline", "json", "yaml", "toml", "java", "ocaml",
+}
+
 return {
   "nvim-treesitter/nvim-treesitter",
   branch = "main",
@@ -6,25 +11,21 @@ return {
   config = function()
     local ts = require("nvim-treesitter")
     ts.setup({})
-    -- Install any parsers from config/parsers.lua missing on this machine.
     local installed = ts.get_installed()
     local missing = vim.tbl_filter(function(lang)
       return not vim.list_contains(installed, lang)
-    end, require("config.parsers"))
+    end, parsers)
     if #missing > 0 then ts.install(missing) end
+
     vim.api.nvim_create_autocmd("FileType", {
       group = vim.api.nvim_create_augroup("DotfilesTreesitter", { clear = true }),
       callback = function(args)
-        -- Plugin UIs such as Neo-tree use synthetic, non-file buffers. Their
-        -- filetype is not a parsable programming language, so do not ask
-        -- Treesitter to create a parser for those buffers.
-        if vim.bo[args.buf].buftype ~= "" or vim.bo[args.buf].filetype == "" then
-          return
-        end
-        local lang = vim.treesitter.language.get_lang(vim.bo[args.buf].filetype)
+        -- Plugin UIs such as Neo-tree have filetypes that aren't languages.
+        local filetype = vim.bo[args.buf].filetype
+        if vim.bo[args.buf].buftype ~= "" or filetype == "" then return end
+        local lang = vim.treesitter.language.get_lang(filetype)
         if not lang then return end
-        -- language.add() returns nil (it does not throw) when no parser exists,
-        -- so pcall's status alone does not mean the parser loaded.
+        -- add() returns nil when there's no parser, and may also throw.
         local ok, added = pcall(vim.treesitter.language.add, lang)
         if ok and added then
           vim.treesitter.start(args.buf, lang)

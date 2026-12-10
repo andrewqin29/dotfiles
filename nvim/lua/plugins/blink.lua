@@ -19,12 +19,8 @@ return {
     end,
     fuzzy = { implementation = "prefer_rust" },
     keymap = {
-      preset = "default",
-      -- accept the top (or currently selected) suggestion; otherwise jump snippet / insert a normal tab
+      -- accept the selected suggestion, else jump to the next snippet field, else a normal tab
       ["<Tab>"] = { "select_and_accept", "snippet_forward", "fallback" },
-    },
-    sources = {
-      default = { "lsp", "path", "snippets", "buffer" },
     },
     snippets = { preset = "luasnip" },
   },

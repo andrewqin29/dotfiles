@@ -1,0 +1,116 @@
+# Sourced from ~/.bashrc in interactive shells, after Omarchy's defaults.
+
+# An alias, not a script, so tools that call the real latex still find it.
+alias latex='texwork'
+alias vim='nvim'
+# Omarchy's default adds -lh.
+alias ls='eza --group-directories-first --icons=auto'
+
+# Keep try's experiments in ~/dev/tries (Omarchy default: ~/Work/tries).
+if command -v try &>/dev/null; then
+  try() {
+    unset -f try
+    eval "$(SHELL=/bin/bash command try init ~/dev/tries)"
+    try "$@"
+  }
+fi
+
+# Usage: _open_in_place CLASS COMMAND...
+# Run a command that opens a window of the given class, then close this
+# terminal so the window takes over its space. The window has to open first, to
+# land beside the terminal. If it doesn't, the terminal stays.
+_open_in_place() {
+  local count_windows=(jq --arg class "$1" 'map(select(.class == $class)) | length')
+  shift
+
+  local before
+  before=$(hyprctl clients -j | "${count_windows[@]}")
+  setsid -f "$@" >/dev/null 2>&1
+
+  local i
+  for ((i = 0; i < 100; i++)); do
+    if (( $(hyprctl clients -j | "${count_windows[@]}") > before )); then
+      exit
+    fi
+    sleep 0.1
+  done
+  echo "${FUNCNAME[1]}: no window opened; keeping this terminal" >&2
+  return 1
+}
+
+# Open PDFs in Zathura, in place of this terminal.
+pdf() {
+  local file
+  for file in "$@"; do
+    if [[ ! -e $file ]]; then
+      echo "pdf: no such file: $file" >&2
+      return 1
+    fi
+  done
+  _open_in_place org.pwmt.zathura zathura "$@"
+}
+
+# Open the file manager here (or in the given directory), in place of this terminal.
+files() {
+  local dir=${1:-$PWD}
+  if [[ ! -d $dir ]]; then
+    echo "files: no such directory: $dir" >&2
+    return 1
+  fi
+  _open_in_place org.gnome.Nautilus uwsm-app -- nautilus --new-window "$dir"
+}
+
+# Open Chrome (on any URLs given), in place of this terminal.
+chrome() {
+  _open_in_place google-chrome uwsm-app -- google-chrome-stable --new-window "$@"
+}
+
+# Tab completion that matches names containing the typed text anywhere, ignoring
+# case: `pdf hw6<Tab>` completes MA5a_2026_HW6.pdf. Only the last path component
+# is matched this way. Offers directories, plus PDFs for pdf, nothing more for
+# cd, and any file for other commands.
+_substring_complete() {
+  local cur prev words cword comp_args
+  _comp_initialize -- "$@" || return
+
+  local pattern='*'
+  case $1 in
+    pdf) pattern='*.pdf' ;;
+    cd) pattern='' ;;
+  esac
+
+  local dir='' base=$cur
+  if [[ $cur == */* ]]; then
+    dir=${cur%/*}/
+    base=${cur##*/}
+  fi
+  # Look in the expanded directory but reply with the text as typed.
+  local path=$dir
+  [[ $path == '~/'* ]] && path=$HOME/${path#'~/'}
+
+  local restore
+  restore=$(shopt -p nocasematch nullglob dotglob)
+  shopt -s nocasematch nullglob
+  # Hidden files only when the typed text starts with a dot.
+  [[ $base == .* ]] && shopt -s dotglob
+
+  COMPREPLY=()
+  local f name
+  for f in "$path"*; do
+    name=${f##*/}
+    [[ $name == *"$base"* ]] || continue
+    if [[ -d $f ]] || [[ -n $pattern && $name == $pattern ]]; then
+      COMPREPLY+=("$dir$name")
+    fi
+  done
+
+  eval "$restore"
+  # Quote special characters, and add / to directories instead of a space.
+  compopt -o filenames
+}
+complete -F _substring_complete pdf vim nvim cd
+
+# System info and Snorlax when a terminal opens, if it's wide enough.
+if command -v fastfetch &>/dev/null && (( $(tput cols) >= 92 )); then
+  fastfetch
+fi

@@ -6,6 +6,5 @@ set adjust-open "width"
 # every PDF opens fitted to width, but none reopen at their last page.
 set database "null"
 
-# Show the vertical scrollbar alongside the statusbar (the default is "s",
-# statusbar only), so pages can be scrolled by dragging.
+# Statusbar and vertical scrollbar.
 set guioptions "sv"

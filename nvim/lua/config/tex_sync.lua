@@ -8,19 +8,10 @@ local M = {}
 
 local pending -- { buf, line, col } from the last save awaiting a compile
 
-local function pdf_for(buf)
-  return vim.api.nvim_buf_call(buf, function()
-    if vim.fn.exists("*b:vimtex.compiler.get_file") == 0 then
-      return ""
-    end
-    return vim.fn.fnamemodify(vim.fn.eval("b:vimtex.compiler.get_file('pdf')"), ":p")
-  end)
-end
-
 -- Talks to Zathura over D-Bus: finds each instance showing the PDF, scrolls it
 -- to the line, then runs Zathura's :nohlsearch to clear the highlight the jump
--- leaves on the matched lines (/ search highlights are unaffected). If no
--- instance has the PDF open it does nothing, so a closed viewer stays closed.
+-- leaves. If no instance has the PDF open it does nothing, so a closed viewer
+-- stays closed.
 local forward_search = [[
 pdf=$1 tex=$2 line=$3 col=$4
 for name in $(busctl --user list --no-legend | awk '$1 ~ /^org\.pwmt\.zathura\.PID-/ { print $1 }'); do
@@ -30,19 +21,6 @@ for name in $(busctl --user list --no-legend | awk '$1 ~ /^org\.pwmt\.zathura\.P
   busctl --user call "$name" /org/pwmt/zathura org.pwmt.zathura ExecuteCommand s nohlsearch >/dev/null
 done
 ]]
-
-local function jump(pos)
-  if not vim.api.nvim_buf_is_valid(pos.buf) then
-    return
-  end
-  -- Zathura reports the PDF's resolved absolute path.
-  local pdf = vim.uv.fs_realpath(pdf_for(pos.buf))
-  if not pdf then
-    return
-  end
-  local tex = vim.api.nvim_buf_get_name(pos.buf)
-  vim.system({ "sh", "-c", forward_search, "sh", pdf, tex, tostring(pos.line), tostring(pos.col) })
-end
 
 function M.attach(buf)
   local was_modified = false
@@ -62,22 +40,31 @@ function M.attach(buf)
         return -- e.g. :wall writing a hidden buffer
       end
       local cursor = vim.api.nvim_win_get_cursor(win)
-      local pos = { buf = buf, line = cursor[1], col = cursor[2] + 1 }
-      if was_modified then
-        pending = pos
-      else
-        pending = nil
-        jump(pos)
+      pending = { buf = buf, line = cursor[1], col = cursor[2] + 1 }
+      if not was_modified then
+        M.run_pending()
       end
     end,
   })
 end
 
-function M.on_compile_success()
-  if pending then
-    local pos = pending
-    pending = nil
-    jump(pos)
+-- Jump to the last save's position, if it hasn't been done yet.
+function M.run_pending()
+  local pos = pending
+  pending = nil
+  if not pos or not vim.api.nvim_buf_is_valid(pos.buf) then
+    return
+  end
+  local pdf = vim.api.nvim_buf_call(pos.buf, function()
+    return vim.fn.exists("*b:vimtex.compiler.get_file") == 1
+      and vim.fn.fnamemodify(vim.fn.eval("b:vimtex.compiler.get_file('pdf')"), ":p")
+      or ""
+  end)
+  -- Zathura reports the PDF's resolved absolute path.
+  pdf = vim.uv.fs_realpath(pdf)
+  if pdf then
+    local tex = vim.api.nvim_buf_get_name(pos.buf)
+    vim.system({ "sh", "-c", forward_search, "sh", pdf, tex, tostring(pos.line), tostring(pos.col) })
   end
 end
 

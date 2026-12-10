@@ -8,12 +8,11 @@
 -- <leader>gt toggles the diff off (no highlighting, panes scroll on their own)
 -- and back on.
 
--- Hyprland owns SUPER + H/L/-/= and passes them on only when the focused
--- window's title starts with "nvim" (see ~/.config/hypr/bindings.lua), so nvim
--- sets its own title. In diffview, H/L move between its panes and -/= move the
--- divider between the two sides of the diff. Anywhere else, or at the edge of
--- diffview, the key goes back to Hyprland and does what it does outside nvim.
-local DIVIDER_STEP = 2 -- columns
+-- Hyprland passes SUPER + H/L/-/= on when the focused window's title starts with
+-- "nvim" (see hypr/bindings.lua), so nvim sets its own title. In diffview, H/L
+-- move between its panes and -/= move the divider between the two sides of the
+-- diff. Anywhere else, or at the edge of diffview, the key goes back to Hyprland
+-- and does what it does outside nvim.
 
 local function in_diffview()
   local lib = package.loaded["diffview.lib"]
@@ -34,51 +33,50 @@ local function super_move(direction, hypr_direction)
   end
 end
 
--- The left side of the diff is the diff window nearest the left edge.
-local function left_diff_window()
-  local windows = vim.tbl_filter(function(win)
-    return vim.wo[win].diff
-  end, vim.api.nvim_tabpage_list_wins(0))
-  table.sort(windows, function(a, b)
-    return vim.api.nvim_win_get_position(a)[2] < vim.api.nvim_win_get_position(b)[2]
-  end)
-  return #windows >= 2 and windows[1] or nil
-end
-
 local function super_divider(columns, hypr_pixels)
   return function()
-    local window = in_diffview() and left_diff_window()
-    if window then
-      vim.api.nvim_win_set_width(window, vim.api.nvim_win_get_width(window) + columns)
+    local windows = in_diffview() and vim.tbl_filter(function(win)
+      return vim.wo[win].diff
+    end, vim.api.nvim_tabpage_list_wins(0)) or {}
+    if #windows >= 2 then
+      -- The left side of the diff is the diff window nearest the left edge.
+      table.sort(windows, function(a, b)
+        return vim.api.nvim_win_get_position(a)[2] < vim.api.nvim_win_get_position(b)[2]
+      end)
+      vim.api.nvim_win_set_width(windows[1], vim.api.nvim_win_get_width(windows[1]) + columns)
     else
       hyprland(("hl.dsp.window.resize({ x = %d, y = 0, relative = true })"):format(hypr_pixels))
     end
   end
 end
 
+-- The diff's main window (the right side), and the layout it's in.
+local function main_window()
+  local view = require("diffview.lib").get_current_view()
+  local layout = view and view.cur_layout
+  local main = layout and layout:get_main_win()
+  if main and main:is_valid() then
+    return main.id, layout
+  end
+end
+
 -- ]c / [c from the file panel: jump to the next or previous hunk in the open
--- diff without moving focus off the panel. The motion runs in the layout's
--- main window (the right side); cursorbind and scrollbind carry the rest along.
+-- diff without moving focus off the panel. The motion runs in the main window;
+-- cursorbind and scrollbind carry the other side along.
 --
--- After a motion, nvim syncs scrollbind first (aligning the other side and
--- fixing its cursor for 'scrolloff') and cursorbind second, which can put the
--- other side's cursor back inside its scrolloff margin. With focus in the
--- panel, something later validates that window (e.g. a statusline redraw
--- calling line("w0")), it scrolls on its own, and nothing re-syncs it, so the
--- sides end up misaligned until a diff window is focused. To avoid that,
--- scroll the main window down and back up one line: each scroll re-runs the
--- scrollbind sync, which leaves the other side aligned and its cursor within
--- scrolloff. The main window's scrolloff is 0 meanwhile so its cursor stays on
--- the hunk; a moved cursor would trigger cursorbind again.
+-- nvim syncs scrollbind first and cursorbind second, which can leave the other
+-- side's cursor inside its scrolloff margin. With focus in the panel, that
+-- window later scrolls on its own (e.g. on a statusline redraw) and the sides
+-- stay misaligned. Scrolling the main window down and back up re-runs the
+-- scrollbind sync, which fixes it. The main window's scrolloff is 0 meanwhile
+-- so its cursor stays on the hunk; a moved cursor would trigger cursorbind again.
 local function panel_hunk_jump(motion)
   return function()
-    local view = require("diffview.lib").get_current_view()
-    local layout = view and view.cur_layout
-    local main = layout and layout:get_main_win()
-    if not (main and main.id and vim.api.nvim_win_is_valid(main.id)) then
+    local main = main_window()
+    if not main then
       return
     end
-    vim.api.nvim_win_call(main.id, function()
+    vim.api.nvim_win_call(main, function()
       if not pcall(vim.cmd.normal, { motion, bang = true }) then
         return
       end
@@ -92,23 +90,10 @@ local function panel_hunk_jump(motion)
   end
 end
 
--- In diffview, <leader>e and <leader>o act on diffview's file panel instead of
--- neo-tree: <leader>e toggles the panel, and <leader>o jumps between the panel
--- and the right side of the diff. Diffview's maps are buffer-local, so they
--- take precedence over neo-tree's global ones only while diffview is open.
-local function toggle_panel()
-  require("diffview.actions").toggle_files()
-end
-
-local function focus_panel()
-  require("diffview.actions").focus_files()
-end
-
 local function focus_right_diff()
-  local view = require("diffview.lib").get_current_view()
-  local main = view and view.cur_layout and view.cur_layout:get_main_win()
-  if main and main.id and vim.api.nvim_win_is_valid(main.id) then
-    vim.api.nvim_set_current_win(main.id)
+  local main = main_window()
+  if main then
+    vim.api.nvim_set_current_win(main)
   end
 end
 
@@ -127,15 +112,13 @@ local function line_at_row(win, row)
 end
 
 local function toggle_diff()
-  local view = require("diffview.lib").get_current_view()
-  local layout = view and view.cur_layout
-  local main = layout and layout:get_main_win()
-  if not (main and main:is_valid()) then
+  local main, layout = main_window()
+  if not main then
     return
   end
 
   local current = vim.api.nvim_get_current_win()
-  local on = not vim.wo[main.id].diff
+  local on = not vim.wo[main].diff
   local panes = {}
   local focused, fallback
   for _, window in ipairs(layout.windows) do
@@ -154,7 +137,7 @@ local function toggle_diff()
         if win == current then
           focused = pane
         end
-        if not fallback or win == main.id then
+        if not fallback or win == main then
           fallback = pane
         end
       end
@@ -203,12 +186,6 @@ local function toggle_diff()
   end
 end
 
-local panel_keys = {
-  { "n", "<leader>e", toggle_panel, { desc = "Toggle diffview file panel" } },
-  { "n", "<leader>o", focus_right_diff, { desc = "Jump to the diff" } },
-  { "n", "<leader>gt", toggle_diff, { desc = "Toggle the diff off or on" } },
-}
-
 return {
   "sindrets/diffview.nvim",
   cmd = { "DiffviewOpen", "DiffviewClose", "DiffviewFileHistory", "DiffviewToggleFiles" },
@@ -221,8 +198,8 @@ return {
   init = function()
     vim.opt.title = true
     vim.opt.titlestring = "nvim %t"
-    -- No inline (DiffText) highlight of the changed characters within a line;
-    -- changed lines get only the line background.
+    -- Changed lines get only the line background, with no highlight of the
+    -- changed characters within them.
     vim.opt.diffopt = vim.tbl_filter(function(item)
       return not vim.startswith(item, "inline:")
     end, vim.opt.diffopt:get())
@@ -230,35 +207,41 @@ return {
     local modes = { "n", "i", "v" }
     vim.keymap.set(modes, "<D-h>", super_move("h", "l"), { desc = "Pane left (diffview) or window left" })
     vim.keymap.set(modes, "<D-l>", super_move("l", "r"), { desc = "Pane right (diffview) or window right" })
-    vim.keymap.set(modes, "<D-->", super_divider(-DIVIDER_STEP, -15), { desc = "Diff divider left or narrower window" })
-    vim.keymap.set(modes, "<D-=>", super_divider(DIVIDER_STEP, 15), { desc = "Diff divider right or wider window" })
+    vim.keymap.set(modes, "<D-->", super_divider(-2, -15), { desc = "Diff divider left or narrower window" })
+    vim.keymap.set(modes, "<D-=>", super_divider(2, 15), { desc = "Diff divider right or wider window" })
   end,
-  opts = {
-    keymaps = {
-      view = {
-        { "n", "<leader>e", toggle_panel, { desc = "Toggle diffview file panel" } },
-        { "n", "<leader>o", focus_panel, { desc = "Jump to diffview file panel" } },
-        { "n", "<leader>gt", toggle_diff, { desc = "Toggle the diff off or on" } },
+  opts = function()
+    local actions = require("diffview.actions")
+    -- <leader>e and <leader>o act on diffview's file panel instead of neo-tree.
+    local toggle_panel = { "n", "<leader>e", actions.toggle_files, { desc = "Toggle diffview file panel" } }
+    local toggle = { "n", "<leader>gt", toggle_diff, { desc = "Toggle the diff off or on" } }
+    local panel_keys = {
+      { "n", "]c", panel_hunk_jump("]c"), { desc = "Jump to the next hunk, keeping focus on the panel" } },
+      { "n", "[c", panel_hunk_jump("[c"), { desc = "Jump to the previous hunk, keeping focus on the panel" } },
+      { "n", "<leader>o", focus_right_diff, { desc = "Jump to the diff" } },
+      toggle_panel,
+      toggle,
+    }
+    return {
+      keymaps = {
+        view = {
+          { "n", "<leader>o", actions.focus_files, { desc = "Jump to diffview file panel" } },
+          toggle_panel,
+          toggle,
+        },
+        file_panel = panel_keys,
+        file_history_panel = panel_keys,
       },
-      file_panel = vim.list_extend({
-        { "n", "]c", panel_hunk_jump("]c"), { desc = "Jump to the next hunk, keeping focus on the panel" } },
-        { "n", "[c", panel_hunk_jump("[c"), { desc = "Jump to the previous hunk, keeping focus on the panel" } },
-      }, panel_keys),
-      file_history_panel = vim.list_extend({
-        { "n", "]c", panel_hunk_jump("]c"), { desc = "Jump to the next hunk, keeping focus on the panel" } },
-        { "n", "[c", panel_hunk_jump("[c"), { desc = "Jump to the previous hunk, keeping focus on the panel" } },
-      }, panel_keys),
-    },
-    hooks = {
-      -- Diffview folds unchanged lines (foldmethod=diff); turn folding off so
-      -- the full file is always visible.
-      diff_buf_win_enter = function(_, winid)
-        vim.wo[winid].foldenable = false
-        -- Wrapping adds a different number of screen rows to each pane.
-        vim.wo[winid].wrap = false
-      end,
-    },
-  },
+      hooks = {
+        diff_buf_win_enter = function(_, winid)
+          -- Show the whole file; diffview folds unchanged lines.
+          vim.wo[winid].foldenable = false
+          -- Wrapping adds a different number of screen rows to each pane.
+          vim.wo[winid].wrap = false
+        end,
+      },
+    }
+  end,
   config = function(_, opts)
     require("diffview").setup(opts)
     -- No background on changed lines: clear the group diffview maps

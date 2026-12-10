@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
-"""Cycle through the Monet art, dissolving each painting into the next.
+"""Cycle through the Monet art, crossfading each painting into the next.
 
-Runs in place of Omarchy's omarchy-screensaver. Every character cell fades to
-its counterpart in the next painting, starting at its own random moment: its
-dots sink into the cell's background shade, the character changes while it's
-hidden, and the new dots rise out of the shade. Any key press or loss of focus
-dismisses it.
+Runs in place of Omarchy's omarchy-screensaver. In a crossfade, the old dots
+sink into each cell's background shade, the characters change while hidden, and
+the new dots rise out. Any key press or loss of focus dismisses it.
 """
 
 import json
@@ -21,303 +19,156 @@ import time
 import tty
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-# The file "style" next to this script picks the art: "ascii" (art/) or
-# "braille" (art-braille/). Both are built by build.sh.
-STYLE_FILE = HERE / "style"
-STYLE = STYLE_FILE.read_text().strip() if STYLE_FILE.exists() else "ascii"
-ART_DIR = HERE / ("art-braille" if STYLE == "braille" else "art")
+ART_DIR = Path(__file__).resolve().parent / "art"
 SLIDE_SECONDS = float(os.environ.get("MONET_SLIDE_SECONDS", 90))
 
-# A transition's length is normally distributed, so 1 second is two standard
-# deviations and about 95% fall in the range. Draws outside it are redrawn, so
-# no transition can fall outside it.
+# A crossfade's length is normally distributed within two standard deviations.
 MEAN_SECONDS = 6
 STANDARD_DEVIATION = 0.5
-SHORTEST_SECONDS = MEAN_SECONDS - 2 * STANDARD_DEVIATION
-LONGEST_SECONDS = MEAN_SECONDS + 2 * STANDARD_DEVIATION
-# "crossfade": the whole painting fades at once. "dissolve": each cell fades
-# on its own, starting at a random moment.
-TRANSITION = "crossfade"
-# For "dissolve", how long one cell takes to fade from the old painting to the
-# new one. Cells start early enough that the last one finishes in time.
-FADE_SECONDS = 0.8
 
 FRAME_SECONDS = 1 / 30
 FOCUS_CHECK_SECONDS = 1
-# One colored character: ASCII art sets only the text color, Braille art also
-# sets the cell's background.
-ART_CELL = re.compile(r"\x1b\[([\d;]+)m(.)\x1b\[0m")
-BLACK = (0, 0, 0)
-# A cell is (text color, background color, character).
-BLANK_CELL = (BLACK, BLACK, " ")
+
+# One character of the art, in the form braille.py writes.
+ART_CELL = re.compile(r"38;2;(\d+);(\d+);(\d+);48;2;(\d+);(\d+);(\d+)m(.)")
+# A cell is its dot color, its shade, and its character.
+BLANK_CELL = (0, 0, 0, 0, 0, 0, " ")
+
+last_focus_check = time.monotonic()
+
+# Faster than converting each number to text every frame.
+TEXT = [str(n) for n in range(256)]
 
 
-def transition_seconds():
-    while True:
-        seconds = random.gauss(MEAN_SECONDS, STANDARD_DEVIATION)
-        if SHORTEST_SECONDS <= seconds <= LONGEST_SECONDS:
-            return seconds
+def write(data):
+    data = data.encode()
+    while data:
+        data = data[os.write(sys.stdout.fileno(), data):]
 
 
-def fade_schedule(cells, seconds):
-    """Give each cell an independent, uniformly random start time, in order."""
-    latest = max(seconds - FADE_SECONDS, 0)
-    return sorted((random.uniform(0, latest), cell) for cell in cells)
+def set_cursor_invisible(invisible):
+    subprocess.run(["hyprctl", "eval", f"hl.config({{ cursor = {{ invisible = {invisible} }} }})"],
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def parse_colors(sgr):
-    """Text and background colors from an SGR sequence such as 38;2;r;g;b."""
-    numbers = [int(n) for n in sgr.split(";")]
-    colors = {}
-    i = 0
-    # Read codes in order, skipping a color's own values, which can be 38 or 48 too.
-    while i < len(numbers):
-        if numbers[i] in (38, 48) and numbers[i + 1:i + 2] == [2] and len(numbers) >= i + 5:
-            colors[numbers[i]] = tuple(numbers[i + 2:i + 5])
-            i += 5
-        else:
-            i += 1
-    return colors.get(38, BLACK), colors.get(48, BLACK)
+def exit_screensaver(*_):
+    set_cursor_invisible("false")
+    subprocess.run(["pkill", "-f", "[o]rg.omarchy.screensaver"], stderr=subprocess.DEVNULL)
+    os._exit(0)
 
 
-def load_painting(path, rows, columns):
-    """Return one cell per screen position, with the art centered."""
-    cells = [BLANK_CELL] * (rows * columns)
-    lines = path.read_text(encoding="utf-8").splitlines()
-    width = max(len(ART_CELL.findall(line)) for line in lines)
-    top = (rows - len(lines)) // 2
-    left = (columns - width) // 2
-
-    for row_offset, line in enumerate(lines):
-        row = top + row_offset
-        if not 0 <= row < rows:
-            continue
-        for column_offset, (sgr, char) in enumerate(ART_CELL.findall(line)):
-            column = left + column_offset
-            if 0 <= column < columns:
-                cells[row * columns + column] = (*parse_colors(sgr), char)
-    return cells
-
-
-def draw(cell):
-    (fr, fg, fb), (br, bg, bb), char = cell
-    return f"\x1b[38;2;{fr};{fg};{fb};48;2;{br};{bg};{bb}m{char}".encode("utf-8")
-
-
-def mix(a, b, amount):
-    return (
-        round(a[0] + (b[0] - a[0]) * amount),
-        round(a[1] + (b[1] - a[1]) * amount),
-        round(a[2] + (b[2] - a[2]) * amount),
-    )
+def wait(seconds):
+    """Wait, exiting on a key press or loss of focus."""
+    global last_focus_check
+    if select.select([sys.stdin], [], [], max(seconds, 0))[0]:
+        exit_screensaver()
+    now = time.monotonic()
+    if now - last_focus_check >= FOCUS_CHECK_SECONDS:
+        last_focus_check = now
+        try:
+            window = subprocess.run(["hyprctl", "activewindow", "-j"], capture_output=True, text=True).stdout
+            focused = json.loads(window).get("class") == "org.omarchy.screensaver"
+        except (OSError, ValueError):
+            focused = False
+        if not focused:
+            exit_screensaver()
 
 
 def ease(amount):
     return amount * amount * (3 - 2 * amount)
 
 
-def fading(old, new, progress):
-    """The cell partway through its fade, with progress from 0 to 1.
+def main():  # a function because local variables are faster
+    for name in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT):
+        signal.signal(name, exit_screensaver)
 
-    The shade moves from old to new the whole time. The old dots sink into it
-    over the first half, and the new dots rise out of it over the second.
-    """
-    shade = mix(old[1], new[1], ease(progress))
-    if progress < 0.5:
-        return mix(old[0], shade, ease(progress * 2)), shade, old[2]
-    return mix(shade, new[0], ease(progress * 2 - 1)), shade, new[2]
+    tty.setcbreak(sys.stdin, termios.TCSANOW)
+    write("\x1b]11;rgb:00/00/00\x07\x1b[?25l\x1b[2J")
+    set_cursor_invisible("true")
 
-
-def write(data):
-    while data:
-        data = data[os.write(sys.stdout.fileno(), data):]
-
-
-def set_cursor_invisible(invisible):
-    value = "true" if invisible else "false"
-    quiet = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
-    done = subprocess.run(["hyprctl", "eval", f"hl.config({{ cursor = {{ invisible = {value} }} }})"], **quiet)
-    if done.returncode != 0:
-        subprocess.run(["hyprctl", "keyword", "cursor:invisible", value], **quiet)
-
-
-def exit_screensaver(*_):
-    set_cursor_invisible(False)
-    subprocess.run(["pkill", "-f", "[o]rg.omarchy.screensaver"], stderr=subprocess.DEVNULL)
-    os._exit(0)
-
-
-def in_focus():
-    try:
-        output = subprocess.run(["hyprctl", "activewindow", "-j"], capture_output=True, text=True).stdout
-        return json.loads(output).get("class") == "org.omarchy.screensaver"
-    except (OSError, ValueError):
-        return False
-
-
-class Dismissal:
-    """Waits while watching for a key press or loss of focus."""
-
-    def __init__(self):
-        self.last_focus_check = time.monotonic()
-
-    def wait(self, seconds):
-        if select.select([sys.stdin], [], [], max(seconds, 0))[0]:
-            exit_screensaver()
-        now = time.monotonic()
-        if now - self.last_focus_check >= FOCUS_CHECK_SECONDS:
-            self.last_focus_check = now
-            if not in_focus():
-                exit_screensaver()
-
-
-def dissolve(old, new, positions, dismissal, output=write):
-    """Fade every cell that differs, each starting at its own random moment.
-
-    Only cells partway through their fade are redrawn, and only when what they
-    show has changed since the last frame.
-    """
-    changed = [cell for cell in range(len(new)) if old[cell] != new[cell]]
-    starts = fade_schedule(changed, transition_seconds())
-    shown = {}
-    active = []
-    begin = time.monotonic()
-    next_start = 0
-
-    while next_start < len(starts) or active:
-        frame_begin = time.monotonic()
-        elapsed = frame_begin - begin
-        while next_start < len(starts) and starts[next_start][0] <= elapsed:
-            active.append(starts[next_start])
-            next_start += 1
-
-        frame = []
-        still_active = []
-        for start, cell in active:
-            progress = (elapsed - start) / FADE_SECONDS
-            if progress >= 1:
-                look = new[cell]
-            else:
-                look = fading(old[cell], new[cell], progress)
-                still_active.append((start, cell))
-            data = draw(look)
-            if shown.get(cell) != data:
-                shown[cell] = data
-                frame.append(positions[cell] + data)
-        active = still_active
-
-        if frame:
-            output(b"".join(frame))
-        # Count the time spent drawing toward the frame, to keep a steady rate.
-        dismissal.wait(frame_begin + FRAME_SECONDS - time.monotonic())
-
-
-def crossfade(old, new, columns, dismissal, output=write):
-    """Fade the whole painting at once, as fading() does for one cell.
-
-    Every cell that differs is redrawn each frame, one row at a time, so the
-    color math is inlined to keep up the frame rate.
-    """
-    seconds = transition_seconds()
-    # Each row that changes, from its first differing cell to its last: a cursor
-    # move, then per cell either its fixed text (same in both paintings) or its
-    # old and new colors as one flat tuple.
-    rows = []
-    for row in range(len(new) // columns):
-        base = row * columns
-        differing = [column for column in range(columns) if old[base + column] != new[base + column]]
-        if not differing:
-            continue
-        cells = []
-        for i in range(base + differing[0], base + differing[-1] + 1):
-            if old[i] == new[i]:
-                cells.append(draw(new[i]).decode("utf-8"))
-            else:
-                cells.append((*old[i][0], *old[i][1], old[i][2], *new[i][0], *new[i][1], new[i][2]))
-        rows.append((f"\x1b[{row + 1};{differing[0] + 1}H", cells))
-    number = [str(n) for n in range(256)]
-    begin = time.monotonic()
-
-    while True:
-        frame_begin = time.monotonic()
-        progress = min((frame_begin - begin) / seconds, 1)
-        shade_amount = ease(progress)
-        rising = progress >= 0.5
-        dot_amount = ease(progress * 2 - 1) if rising else ease(progress * 2)
-
-        parts = []
-        add = parts.append
-        for move, cells in rows:
-            add(move)
-            for cell in cells:
-                if isinstance(cell, str):
-                    add(cell)
-                    continue
-                ofr, ofg, ofb, obr, obg, obb, old_char, nfr, nfg, nfb, nbr, nbg, nbb, new_char = cell
-                br = obr + (nbr - obr) * shade_amount
-                bg = obg + (nbg - obg) * shade_amount
-                bb = obb + (nbb - obb) * shade_amount
-                if rising:
-                    fr, fg, fb, char = br + (nfr - br) * dot_amount, bg + (nfg - bg) * dot_amount, bb + (nfb - bb) * dot_amount, new_char
-                else:
-                    fr, fg, fb, char = ofr + (br - ofr) * dot_amount, ofg + (bg - ofg) * dot_amount, ofb + (bb - ofb) * dot_amount, old_char
-                add(f"\x1b[38;2;{number[int(fr + .5)]};{number[int(fg + .5)]};{number[int(fb + .5)]};"
-                    f"48;2;{number[int(br + .5)]};{number[int(bg + .5)]};{number[int(bb + .5)]}m{char}")
-        output("".join(parts).encode("utf-8"))
-
-        if progress >= 1:
-            return
-        dismissal.wait(frame_begin + FRAME_SECONDS - time.monotonic())
-
-
-def shuffled_paintings(last):
-    paintings = sorted(ART_DIR.glob("*.ans"))
-    random.shuffle(paintings)
-    # Don't show the same painting twice in a row across a reshuffle.
-    if len(paintings) > 1 and paintings[0] == last:
-        paintings[0], paintings[-1] = paintings[-1], paintings[0]
-    return paintings
-
-
-def wait_for_terminal_resize():
     # Terminals start at 80x24 and resize once the compositor sizes the window.
     deadline = time.monotonic() + 2
     while time.monotonic() < deadline and os.get_terminal_size() == (80, 24):
         time.sleep(0.02)
-    return os.get_terminal_size()
+    columns, rows = os.get_terminal_size()
 
-
-def main():
-    for name in ("SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT"):
-        signal.signal(getattr(signal, name), exit_screensaver)
-
-    tty.setcbreak(sys.stdin, termios.TCSANOW)
-    write(b"\x1b]11;rgb:00/00/00\x07\x1b[?25l\x1b[2J")
-    set_cursor_invisible(True)
-
-    columns, rows = wait_for_terminal_resize()
-    # The art is built for a specific grid (see build.sh), so record the real one.
-    Path.home().joinpath(".local/state/omarchy/monet-screensaver-grid").write_text(f"{rows} {columns}\n")
-    positions = [f"\x1b[{row + 1};{column + 1}H".encode() for row in range(rows) for column in range(columns)]
-    current = [BLANK_CELL] * (rows * columns)
-    dismissal = Dismissal()
-    last = None
+    old = [BLANK_CELL] * (rows * columns)
+    path = None
 
     while True:
-        for path in shuffled_paintings(last):
-            start = time.monotonic()
-            painting = load_painting(path, rows, columns)
-            if TRANSITION == "dissolve":
-                dissolve(current, painting, positions, dismissal)
-            else:
-                crossfade(current, painting, columns, dismissal)
-            current, last = painting, path
+        paintings = sorted(ART_DIR.glob("*.ans"))
+        random.shuffle(paintings)
+        # Don't show the same painting twice in a row across a reshuffle.
+        if paintings[0] == path:
+            paintings[0], paintings[-1] = paintings[-1], paintings[0]
 
-            next_slide = start + SLIDE_SECONDS
-            while (remaining := next_slide - time.monotonic()) > 0:
-                dismissal.wait(min(remaining, FOCUS_CHECK_SECONDS))
+        for path in paintings:
+            slide_begin = time.monotonic()
+
+            # Load the painting, centered on the screen.
+            new = [BLANK_CELL] * (rows * columns)
+            lines = [ART_CELL.findall(line) for line in path.read_text(encoding="utf-8").splitlines()]
+            top = (rows - len(lines)) // 2
+            left = (columns - max(map(len, lines))) // 2
+            for row, line in enumerate(lines, top):
+                for column, (*colors, char) in enumerate(line, left):
+                    if 0 <= row < rows and 0 <= column < columns:
+                        new[row * columns + column] = (*map(int, colors), char)
+
+            # What to redraw each frame: for each row that changes, from its first
+            # changed cell to its last, a cursor move and then the cells. One that
+            # stays the same is its final text; one that changes is its old and new
+            # look in one tuple, which is quick to unpack.
+            changes = []
+            for row in range(rows):
+                base = row * columns
+                changed = [i for i in range(base, base + columns) if old[i] != new[i]]
+                if not changed:
+                    continue
+                changes.append(f"\x1b[{row + 1};{changed[0] - base + 1}H")
+                for i in range(changed[0], changed[-1] + 1):
+                    if old[i] == new[i]:
+                        changes.append("\x1b[38;2;{};{};{};48;2;{};{};{}m{}".format(*new[i]))
+                    else:
+                        changes.append(old[i] + new[i])
+
+            seconds = 0
+            while abs(seconds - MEAN_SECONDS) > 2 * STANDARD_DEVIATION:
+                seconds = random.gauss(MEAN_SECONDS, STANDARD_DEVIATION)
+
+            fade_begin = time.monotonic()
+            progress = 0
+            while progress < 1:
+                frame_begin = time.monotonic()
+                progress = min((frame_begin - fade_begin) / seconds, 1)
+                rising = progress >= 0.5
+                shade = ease(progress)
+                visibility = ease(abs(progress * 2 - 1))
+
+                frame = []
+                add = frame.append
+                for cell in changes:
+                    if isinstance(cell, str):
+                        add(cell)
+                        continue
+                    fr, fg, fb, br, bg, bb, char, new_fr, new_fg, new_fb, new_br, new_bg, new_bb, new_char = cell
+                    if rising:
+                        fr, fg, fb, char = new_fr, new_fg, new_fb, new_char
+                    br += (new_br - br) * shade
+                    bg += (new_bg - bg) * shade
+                    bb += (new_bb - bb) * shade
+                    add(f"\x1b[38;2;{TEXT[int(br + (fr - br) * visibility + .5)]};"
+                        f"{TEXT[int(bg + (fg - bg) * visibility + .5)]};"
+                        f"{TEXT[int(bb + (fb - bb) * visibility + .5)]};"
+                        f"48;2;{TEXT[int(br + .5)]};{TEXT[int(bg + .5)]};{TEXT[int(bb + .5)]}m{char}")
+                write("".join(frame))
+
+                if progress < 1:
+                    wait(frame_begin + FRAME_SECONDS - time.monotonic())
+
+            old = new
+            while (remaining := slide_begin + SLIDE_SECONDS - time.monotonic()) > 0:
+                wait(min(remaining, FOCUS_CHECK_SECONDS))
 
 
-if __name__ == "__main__":
-    main()
+main()

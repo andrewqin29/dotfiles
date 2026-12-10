@@ -5,7 +5,6 @@
 #   texwork acm116 ps4  Same for ~/latex/acm116/ps4/main.tex, or ~/latex/ps4/main.tex
 #                       if there's no acm116 folder
 #   texwork file.tex    Open an existing file
-# The `latex` alias in bash/aliases points here; `command latex` runs real LaTeX.
 set -euo pipefail
 
 root=${LATEX_ROOT:-$HOME/latex}
@@ -15,42 +14,6 @@ usage() {
   echo "Usage: texwork <project> | <folder> <project> | <file.tex>" >&2
   echo "For the real LaTeX program, run: command latex" >&2
   exit 2
-}
-
-# Once VimTeX opens Zathura, give the editor its share of the width and return
-# focus to it. Runs in the background because Neovim takes over this process.
-fit_viewer() {
-  local editor=$1 workspace=$2 known=$3 viewer clients editor_width viewer_width editor_y viewer_y delta
-  local deadline=$((SECONDS + 120))
-
-  while ((SECONDS < deadline)); do
-    viewer=$(hyprctl clients -j | jq -r --argjson ws "$workspace" --argjson known "$known" '
-      [.[] | select(.class == "org.pwmt.zathura" and .workspace.id == $ws)
-           | select(.address as $a | $known | index($a) | not)][0].address // empty')
-    if [[ -n $viewer ]]; then
-      sleep 0.3
-      clients=$(hyprctl clients -j)
-      editor_width=$(jq -r --arg a "$editor" '.[] | select(.address == $a) | .size[0]' <<<"$clients")
-      viewer_width=$(jq -r --arg a "$viewer" '.[] | select(.address == $a) | .size[0]' <<<"$clients")
-      editor_y=$(jq -r --arg a "$editor" '.[] | select(.address == $a) | .at[1]' <<<"$clients")
-      viewer_y=$(jq -r --arg a "$viewer" '.[] | select(.address == $a) | .at[1]' <<<"$clients")
-      if [[ $editor_y == "$viewer_y" ]]; then
-        delta=$(((editor_width + viewer_width) * editor_percent / 100 - editor_width))
-        hyprctl dispatch "hl.dsp.window.resize({ x = $delta, y = 0, relative = true, window = \"address:$editor\" })" >/dev/null
-      fi
-      hyprctl dispatch "hl.dsp.focus({ window = \"address:$editor\" })" >/dev/null
-      return
-    fi
-    sleep 0.2
-  done
-
-  # No PDF in time (the first compile failed): don't leave the split direction
-  # waiting for whichever window opens next.
-  hyprctl dispatch 'hl.dsp.layout("preselect x")' >/dev/null
-}
-
-valid_name() {
-  [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]
 }
 
 (($# == 1 || $# == 2)) || usage
@@ -63,16 +26,14 @@ if [[ $# == 1 && $1 == *.tex ]]; then
   dir=$(dirname "$1")
   file=$(basename "$1")
 else
-  valid_name "$1" || usage
-  dir=$root/$1
-  if (($# == 2)); then
-    valid_name "$2" || usage
-    # Without that folder, the project goes directly in the root.
-    if [[ -d $dir ]]; then
-      dir=$dir/$2
-    else
-      dir=$root/$2
-    fi
+  for name in "$@"; do
+    [[ $name =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || usage
+  done
+  # Without that folder, the project goes directly in the root.
+  if [[ $# == 2 && ! -d $root/$1 ]]; then
+    dir=$root/$2
+  else
+    dir=$root/$1${2:+/$2}
   fi
   file=main.tex
   if [[ ! -e $dir/$file ]]; then
@@ -91,9 +52,39 @@ cd "$dir"
 # Only dwindle has preselect; other layouts show an error for it.
 if [[ $(hyprctl activeworkspace -j | jq -r '.tiledLayout') == "dwindle" ]]; then
   active=$(hyprctl activewindow -j)
+  editor=$(jq -r '.address' <<<"$active")
+  workspace=$(jq -r '.workspace.id' <<<"$active")
   known=$(hyprctl clients -j | jq -c '[.[] | select(.class == "org.pwmt.zathura") | .address]')
   hyprctl dispatch 'hl.dsp.layout("preselect r")' >/dev/null
-  fit_viewer "$(jq -r '.address' <<<"$active")" "$(jq -r '.workspace.id' <<<"$active")" "$known" </dev/null >/dev/null 2>&1 &
+
+  # Once VimTeX opens Zathura, give the editor its share of the width and
+  # return focus to it, in the background because Neovim takes over below.
+  {
+    deadline=$((SECONDS + 120))
+    while ((SECONDS < deadline)); do
+      viewer=$(hyprctl clients -j | jq -r --argjson ws "$workspace" --argjson known "$known" '
+        [.[] | select(.class == "org.pwmt.zathura" and .workspace.id == $ws)
+             | .address | select(IN($known[]) | not)][0] // empty')
+      if [[ -n $viewer ]]; then
+        sleep 0.3
+        # How much wider the editor has to be, if the two are side by side.
+        delta=$(hyprctl clients -j | jq -r --arg editor "$editor" --arg viewer "$viewer" --argjson percent "$editor_percent" '
+          INDEX(.address) | .[$editor] as $e | .[$viewer] as $v
+          | select($e.at[1] == $v.at[1])
+          | (($e.size[0] + $v.size[0]) * $percent / 100 | floor) - $e.size[0]')
+        if [[ -n $delta ]]; then
+          hyprctl dispatch "hl.dsp.window.resize({ x = $delta, y = 0, relative = true, window = \"address:$editor\" })"
+        fi
+        hyprctl dispatch "hl.dsp.focus({ window = \"address:$editor\" })"
+        exit
+      fi
+      sleep 0.2
+    done
+
+    # No PDF in time (the first compile failed): don't leave the split direction
+    # waiting for whichever window opens next.
+    hyprctl dispatch 'hl.dsp.layout("preselect x")'
+  } </dev/null >/dev/null 2>&1 &
   disown
 fi
 
