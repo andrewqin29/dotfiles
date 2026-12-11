@@ -15,16 +15,7 @@ gh repo clone andrewqin29/dotfiles ~/dotfiles
 Log out and back in when it's done.
 
 `install.sh` installs packages, links everything here into place (moving what
-was there to `~/.dotfiles-backup`), installs the Neovim plugins and sets the
-theme. It's safe to run again, e.g. if Omarchy replaces a link with a file.
-
-Things to adjust per machine:
-
-- **Monitors**: `hypr/monitors.lua`. Displays other than the Dell S2725DS use
-  Omarchy's automatic scale. The screensaver art and wallpapers are made for
-  2560x1440 at 1.6x.
-- **Bluetooth speaker**: its address is in `bin/bt-autoconnect`. Pair it first.
-- **Java**: `mise use -g java maven`, and put jdtls on the PATH for Neovim.
+was there to `~/.dotfiles-backup`).
 
 ## Layout
 
