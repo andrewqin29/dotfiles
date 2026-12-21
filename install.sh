@@ -76,7 +76,7 @@ grep -qs dotfiles/screensaver/override ~/.bash_profile ||
   echo 'export PATH="$HOME/dotfiles/screensaver/override:$PATH"' >>~/.bash_profile
 
 echo "== Neovim plugins"
-[[ -d ~/Dev/notedown ]] || gh repo clone andrewqin29/notedown ~/Dev/notedown
+[[ -d ~/Dev/notedown ]] || git clone https://github.com/andrewqin29/notedown.git ~/Dev/notedown
 nvim --headless "+Lazy! restore" +qa
 
 echo "== Desktop"
