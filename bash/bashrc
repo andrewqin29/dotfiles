@@ -6,11 +6,11 @@ alias vim='nvim'
 # Omarchy's default adds -lh.
 alias ls='eza --group-directories-first --icons=auto'
 
-# Keep try's experiments in ~/dev/tries (Omarchy default: ~/Work/tries).
+# Keep try's experiments in ~/Dev/tries (Omarchy default: ~/Work/tries).
 if command -v try &>/dev/null; then
   try() {
     unset -f try
-    eval "$(SHELL=/bin/bash command try init ~/dev/tries)"
+    eval "$(SHELL=/bin/bash command try init ~/Dev/tries)"
     try "$@"
   }
 fi

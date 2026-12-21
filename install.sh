@@ -27,8 +27,12 @@ link() {
 }
 
 echo "== Packages"
-omarchy-pkg-add zathura zathura-pdf-mupdf spotify claude-desktop \
-  texlab biber perl-file-homedir perl-yaml-tiny texlive-{basic,bibtexextra,binextra,fontsextra} \
+# Spotify and texlab aren't in the ARM repos (Spotify is a web app there).
+if [[ $(uname -m) != aarch64 ]]; then
+  omarchy-pkg-add spotify texlab
+fi
+omarchy-pkg-add zathura zathura-pdf-mupdf claude-desktop \
+  biber perl-file-homedir perl-yaml-tiny texlive-{basic,bibtexextra,binextra,fontsextra} \
   texlive-{fontsrecommended,latex,latexextra,latexrecommended,mathscience}
 omarchy-default-terminal --install ghostty
 omarchy-default-browser --install chrome
@@ -72,7 +76,7 @@ grep -qs dotfiles/screensaver/override ~/.bash_profile ||
   echo 'export PATH="$HOME/dotfiles/screensaver/override:$PATH"' >>~/.bash_profile
 
 echo "== Neovim plugins"
-[[ -d ~/dev/notedown ]] || gh repo clone andrewqin29/notedown ~/dev/notedown
+[[ -d ~/Dev/notedown ]] || gh repo clone andrewqin29/notedown ~/Dev/notedown
 nvim --headless "+Lazy! restore" +qa
 
 echo "== Desktop"
