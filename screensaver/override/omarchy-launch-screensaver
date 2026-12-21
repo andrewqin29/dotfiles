@@ -1,12 +1,38 @@
 #!/bin/bash
 # Runs in place of Omarchy's launcher, because ~/.bash_profile puts this folder
-# first on PATH. Runs Omarchy's own launcher with the terminal command swapped
-# for the Monet screensaver. If an update changes that line, nothing matches and
-# the stock screensaver runs instead.
-#
-# At 2560x1440 and 1.6x scale, this font and the extra pixel of height give 8x18
-# pixel cells, which divide the screen exactly into the art's 320x80 grid.
+# first on PATH. Opens the Monet screensaver fullscreen on every monitor and, as
+# Omarchy's idle service expects, stays running until it's dismissed.
+# Usage: omarchy-launch-screensaver [force]
 
-screensaver=$(dirname "$(realpath "$0")")/../monet-screensaver
+# Omarchy stops its screensaver, when you're back or the screen locks, by looking
+# for this path in command lines. Passing it to ours lets it stop that too.
+stock=/usr/lib/omarchy-screensaver/omarchy-screensaver
+screensaver=$(realpath "$(dirname "$(realpath "$0")")/../monet-screensaver")
 
-exec bash <(sed "s|--font-size=18 -e omarchy-screensaver|--font-size=6.23 --adjust-cell-height=1 -e $screensaver|" /usr/bin/omarchy-launch-screensaver) "$@"
+pgrep -f "$stock" >/dev/null && exit
+if [[ $1 != force ]]; then
+  omarchy-toggle-enabled screensaver-off && exit
+  [[ $(omarchy-shell lock isLocked 2>/dev/null) == true ]] && exit
+fi
+
+# The art is 320x80 characters. This font size makes 320 fill the screen's width,
+# and the extra pixel of height makes 80 fill the height of a 16:9 screen.
+hyprctl monitors -j |
+  jq -r '.[] | (if .transform % 2 == 1 then .height else .width end) as $width
+    | "\(.name) \($width / 2560 * 9.968 / .scale)"' |
+  while read -r monitor font_size; do
+    command="ghostty --config-default-files=false --gtk-single-instance=false \
+      --class=org.omarchy.screensaver --font-family='JetBrainsMono Nerd Font' \
+      --font-size=$font_size --adjust-cell-height=1 --background=000000 \
+      --window-padding-x=0 --window-padding-y=0 --window-decoration=none \
+      --resize-overlay=never --confirm-close-surface=false -e '$screensaver' $stock"
+    hyprctl dispatch "hl.dsp.exec_cmd($(jq -Rn --arg c "$command" '$c'),
+      { monitor = \"$monitor\", fullscreen = true, no_anim = true })" >/dev/null
+  done
+
+# Wait for it to open, then to be dismissed.
+for ((i = 0; i < 50; i++)); do
+  pgrep -f "$stock" >/dev/null && break
+  sleep 0.1
+done
+pidwait -f "[/]${stock#/}" # the brackets keep Omarchy from stopping this too

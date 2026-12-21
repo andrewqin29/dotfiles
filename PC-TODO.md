@@ -51,9 +51,10 @@ lock now on, check that waking the PC from a locked screen still works.
 
 ## To check
 
-- **Monet screensaver**: on Omarchy 4.6.1, `screensaver/override` does nothing.
-  Omarchy's launcher now runs its own program, so the line it replaces is gone,
-  and the stock screensaver shows. It needs a new approach on both computers.
+- **Monet screensaver**: `screensaver/override` now opens its own windows, since
+  Omarchy 4.6.1 replaced the launcher it used to edit. Tested on the Mac only:
+  run `bash -lc 'omarchy-launch-screensaver force'` and check that the art fills
+  the screen and any key closes it.
 
 ## What adapts by itself
 
