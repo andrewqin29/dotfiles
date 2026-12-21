@@ -19,16 +19,12 @@ local function in_diffview()
   return lib ~= nil and lib.get_current_view() ~= nil
 end
 
-local function hyprland(expression)
-  vim.system({ "hyprctl", "dispatch", expression })
-end
-
 local function super_move(direction, hypr_direction)
   return function()
     if in_diffview() and vim.fn.winnr(direction) ~= vim.fn.winnr() then
       vim.cmd.wincmd(direction)
     else
-      hyprland(('hl.dsp.focus({ direction = "%s" })'):format(hypr_direction))
+      vim.system({ "hyprctl", "eval", ('o.focus_visible("%s")'):format(hypr_direction) })
     end
   end
 end
@@ -45,7 +41,8 @@ local function super_divider(columns, hypr_pixels)
       end)
       vim.api.nvim_win_set_width(windows[1], vim.api.nvim_win_get_width(windows[1]) + columns)
     else
-      hyprland(("hl.dsp.window.resize({ x = %d, y = 0, relative = true })"):format(hypr_pixels))
+      local resize = ("hl.dsp.window.resize({ x = %d, y = 0, relative = true })"):format(hypr_pixels)
+      vim.system({ "hyprctl", "dispatch", resize })
     end
   end
 end
@@ -204,11 +201,12 @@ return {
       return not vim.startswith(item, "inline:")
     end, vim.opt.diffopt:get())
     vim.opt.diffopt:append("inline:none")
-    local modes = { "n", "i", "v" }
-    vim.keymap.set(modes, "<D-h>", super_move("h", "l"), { desc = "Pane left (diffview) or window left" })
-    vim.keymap.set(modes, "<D-l>", super_move("l", "r"), { desc = "Pane right (diffview) or window right" })
-    vim.keymap.set(modes, "<D-->", super_divider(-2, -15), { desc = "Diff divider left or narrower window" })
-    vim.keymap.set(modes, "<D-=>", super_divider(2, 15), { desc = "Diff divider right or wider window" })
+    local resize_modes = { "n", "i", "v" }
+    local focus_modes = { "n", "i", "v", "t" }
+    vim.keymap.set(focus_modes, "<D-h>", super_move("h", "l"), { desc = "Pane left (diffview) or window left" })
+    vim.keymap.set(focus_modes, "<D-l>", super_move("l", "r"), { desc = "Pane right (diffview) or window right" })
+    vim.keymap.set(resize_modes, "<D-->", super_divider(-2, -15), { desc = "Diff divider left or narrower window" })
+    vim.keymap.set(resize_modes, "<D-=>", super_divider(2, 15), { desc = "Diff divider right or wider window" })
   end,
   opts = function()
     local actions = require("diffview.actions")

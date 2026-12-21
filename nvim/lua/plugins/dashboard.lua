@@ -99,7 +99,7 @@ return {
     footer.opts.hl = "AlphaFooter"
 
     local clock = vim.uv.new_timer()
-    clock:start(1000, 1000, vim.schedule_wrap(function()
+    local update_clock = vim.schedule_wrap(function()
       local win = dashboard_window()
       if not win then return end
       local buf = vim.api.nvim_win_get_buf(win)
@@ -113,11 +113,14 @@ return {
           vim.bo[buf].modifiable = modifiable
         end
       end
-    end))
+    end)
+    vim.api.nvim_create_autocmd("User", {
+      pattern = "AlphaReady",
+      callback = function() clock:start(0, 1000, update_clock) end,
+    })
     vim.api.nvim_create_autocmd("User", {
       pattern = "AlphaClosed",
-      once = true,
-      callback = function() clock:stop(); clock:close() end,
+      callback = function() clock:stop() end,
     })
 
     dashboard.opts.layout = {

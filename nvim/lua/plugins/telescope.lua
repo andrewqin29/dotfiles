@@ -8,6 +8,5 @@ return {
     { "<leader>fg", "<cmd>Telescope live_grep<CR>", desc = "Grep" },
     { "<leader>fb", "<cmd>Telescope buffers<CR>", desc = "Buffers" },
     { "<leader>fh", "<cmd>Telescope help_tags<CR>", desc = "Help" },
-    { "<leader>q", "<cmd>Telescope diagnostics<CR>", desc = "Diagnostics" },
   },
 }

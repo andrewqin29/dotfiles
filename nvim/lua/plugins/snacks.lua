@@ -1,5 +1,6 @@
--- snacks.nvim, for its image module only: images in markdown (typeset LaTeX,
--- diagrams, pictures) through Ghostty. notedown sets up how they look.
+-- Images in markdown (typeset LaTeX, diagrams, pictures) through Ghostty;
+-- notedown sets up how they look. Also behind config/float_term.lua and
+-- config/close_buffer.lua.
 return {
   "folke/snacks.nvim",
   priority = 1000,

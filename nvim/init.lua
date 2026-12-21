@@ -29,6 +29,8 @@ vim.opt.tabstop = 4
 vim.opt.shiftwidth = 4
 vim.opt.softtabstop = 4
 
+require("config.ocaml")
+
 -- search
 vim.opt.ignorecase = true
 vim.opt.smartcase = true
@@ -53,10 +55,19 @@ vim.opt.scrolloff = 20
 vim.opt.sidescrolloff = 10
 
 -- nicer nav stuff
+vim.keymap.set("n", "U", "<C-r>", { desc = "Redo" })
 vim.keymap.set({ "n", "x" }, "j", "gj")
 vim.keymap.set({ "n", "x" }, "k", "gk")
 vim.keymap.set("x", "<", "<gv")
 vim.keymap.set("x", ">", ">gv")
+
+-- Hyprland forwards Super+W to Neovim (see hypr/bindings.lua).
+vim.keymap.set({ "n", "i", "x" }, "<D-w>", require("config.close_buffer"),
+  { desc = "Close current buffer or quit empty editor" })
+
+require("config.search_repeat")
+require("config.commands")
+vim.keymap.set("n", "<leader>q", "<Cmd>Diagnostics<CR>", { desc = "Jump between diagnostics and editor" })
 
 -- window navigation without Ctrl-w prefix
 for _, key in ipairs({ "h", "j", "k", "l" }) do
@@ -74,7 +85,7 @@ vim.opt.clipboard = "unnamedplus"
 vim.keymap.set("x", "<C-S-c>", '"+y', { desc = "Copy selection to clipboard" })
 
 -- appearance
-vim.opt.guicursor = "n-v-c:block,i-ci-ve:ver25,r-cr:hor20,o:hor50"
+vim.opt.guicursor = "n-v-c:block,i-ci-ve-t:ver25,r-cr:hor20,o:hor50"
 vim.opt.foldenable = false
 -- no tildes past the end of a buffer, and no dashes in a diff's missing lines
 vim.opt.fillchars:append({ eob = " ", diff = " " })

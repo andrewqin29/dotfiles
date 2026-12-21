@@ -29,7 +29,8 @@ return {
         local ok, added = pcall(vim.treesitter.language.add, lang)
         if ok and added then
           vim.treesitter.start(args.buf, lang)
-          if vim.treesitter.query.get(lang, "indents") then
+          -- Keep ocp-indent (or the built-in OCaml indenter) for OCaml.
+          if lang ~= "ocaml" and vim.treesitter.query.get(lang, "indents") then
             vim.bo[args.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
           end
         end
