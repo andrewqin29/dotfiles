@@ -11,7 +11,9 @@ alias ls='eza --group-directories-first --icons=auto'
 if command -v try &>/dev/null; then
   try() {
     unset -f try
-    eval "$(SHELL=/bin/bash command try init ~/Dev/tries)"
+    local dev=~/Dev
+    [[ -d $dev ]] || dev=~/dev # not renamed on every computer yet
+    eval "$(SHELL=/bin/bash command try init "$dev/tries")"
     try "$@"
   }
 fi
@@ -48,7 +50,10 @@ pdf() {
       return 1
     fi
   done
-  _open_in_place org.pwmt.zathura env GSK_RENDERER=gl zathura "$@"
+  # GTK's Vulkan renderer crashes Zathura on Apple silicon.
+  local renderer=()
+  [[ $(uname -m) == aarch64 ]] && renderer=(env GSK_RENDERER=gl)
+  _open_in_place org.pwmt.zathura "${renderer[@]}" zathura "$@"
 }
 
 # Open the file manager here (or in the given directory), in place of this terminal.
@@ -58,7 +63,12 @@ files() {
     echo "files: no such directory: $dir" >&2
     return 1
   fi
-  _open_in_place folio uwsm-app -- folio "$dir"
+  # Omarchy's own is Folio; Nautilus can't be installed alongside it.
+  if command -v nautilus &>/dev/null; then
+    _open_in_place org.gnome.Nautilus uwsm-app -- nautilus --new-window "$dir"
+  else
+    _open_in_place folio uwsm-app -- folio "$dir"
+  fi
 }
 
 # Open Chrome (on any URLs given), in place of this terminal.
