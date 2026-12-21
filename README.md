@@ -23,15 +23,14 @@ Things to adjust per machine:
 - **Monitors**: `hypr/monitors.lua`. Displays other than the Dell S2725DS use
   Omarchy's automatic scale. The screensaver art and wallpapers are made for
   2560x1440 at 1.6x.
-- **Bluetooth speaker**: its address is in `bin/bt-autoconnect`. Pair it first.
 - **Java**: `mise use -g java maven`, and put jdtls on the PATH for Neovim.
 
 ## Layout
 
 | Folder | What's in it |
 |---|---|
-| `bash`, `tmux`, `starship`, `ghostty`, `fastfetch`, `vim`, `zathura` | Config for each tool |
-| `bin`, `systemd` | Scripts, and the service that runs `bt-autoconnect` |
+| `bash`, `tmux`, `starship`, `ghostty`, `fastfetch`, `zathura` | Config for each tool |
+| `bin` | Scripts |
 | `hypr` | Overrides of Omarchy's Hyprland defaults |
 | `latex` | Macros, template and latexmk/latexindent settings, linked into `~/latex` |
 | `nvim` | Neovim; markdown notes use [notedown](https://github.com/andrewqin29/notedown) |

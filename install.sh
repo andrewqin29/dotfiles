@@ -61,7 +61,6 @@ for plugin in "$dotfiles"/omarchy/plugins/*; do
 done
 link starship/starship.toml .config/starship.toml
 link tmux/tmux.conf .config/tmux/tmux.conf
-link vim/.vimrc .vimrc
 link wallpaper/vantablack .config/omarchy/backgrounds/vantablack
 link zathura/zathurarc .config/zathura/zathurarc
 
@@ -77,7 +76,6 @@ echo "== Neovim plugins"
 nvim --headless "+Lazy! restore" +qa
 
 echo "== Desktop"
-systemctl --user enable --now "$dotfiles/systemd/bt-autoconnect.service"
 omarchy theme set vantablack
 omarchy theme bg set ~/.config/omarchy/backgrounds/vantablack/creation_of_adam-braille-256x64.png
 omarchy restart shell
