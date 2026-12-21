@@ -3,6 +3,7 @@
 # An alias, not a script, so tools that call the real latex still find it.
 alias latex='texwork'
 alias vim='nvim'
+alias reload='source ~/.bashrc'
 # Omarchy's default adds -lh.
 alias ls='eza --group-directories-first --icons=auto'
 
@@ -47,7 +48,7 @@ pdf() {
       return 1
     fi
   done
-  _open_in_place org.pwmt.zathura zathura "$@"
+  _open_in_place org.pwmt.zathura env GSK_RENDERER=gl zathura "$@"
 }
 
 # Open the file manager here (or in the given directory), in place of this terminal.
@@ -57,7 +58,7 @@ files() {
     echo "files: no such directory: $dir" >&2
     return 1
   fi
-  _open_in_place org.gnome.Nautilus uwsm-app -- nautilus --new-window "$dir"
+  _open_in_place folio uwsm-app -- folio "$dir"
 }
 
 # Open Chrome (on any URLs given), in place of this terminal.
@@ -111,6 +112,14 @@ _substring_complete() {
 complete -F _substring_complete pdf vim nvim cd
 
 # System info and Snorlax when a terminal opens, if it's wide enough.
-if command -v fastfetch &>/dev/null && (( $(tput cols) >= 92 )); then
+if [[ ${NVIM_FLOAT_TERM:-} != 1 ]] && command -v fastfetch &>/dev/null && (( $(tput cols) >= 92 )); then
   fastfetch
+fi
+
+# Make the active OCaml switch available to terminal tools and Neovim. opam's
+# own script adds completion, but keeps an inherited environment as it is; opam
+# env then brings that up to date.
+[[ -r ~/.opam/opam-init/init.sh ]] && source ~/.opam/opam-init/init.sh
+if command -v opam &>/dev/null; then
+  eval "$(opam env --shell=bash)"
 fi

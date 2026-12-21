@@ -4,7 +4,7 @@ config-file = ?"~/.local/state/omarchy/current/theme/ghostty.conf"
 # Font
 font-family = "JetBrainsMono Nerd Font"
 font-style = Regular
-font-size = 11
+font-size = 9
 
 # Window
 window-theme = ghostty
@@ -13,7 +13,7 @@ window-padding-y = 6
 # Spread the pixels left over from a partial row or column around all edges,
 # instead of leaving them all at the bottom and right.
 window-padding-balance = true
-confirm-close-surface=false
+confirm-close-surface = false
 resize-overlay = never
 gtk-toolbar-style = flat
 
@@ -21,7 +21,7 @@ gtk-toolbar-style = flat
 cursor-style = "block"
 cursor-style-blink = false
 
-# Cursor styling + SSH session terminfo
+# Leave the cursor alone, and set up terminfo over SSH.
 # (all shell integration options must be passed together)
 shell-integration-features = no-cursor,ssh-env
 
@@ -33,6 +33,8 @@ keybind = control+insert=copy_to_clipboard
 keybind = performable:ctrl+shift+c=copy_to_clipboard
 # Send Shift+Enter as CSI-u so TUIs can distinguish it from Enter.
 keybind = shift+enter=csi:13;2u
+# Ghostty's default is fullscreen; let it through so Claude Code can send a queued message now.
+keybind = ctrl+enter=unbind
 # Legacy encoding sends Alt+Shift+Enter the same as Alt+Enter; send CSI-u so tmux can match M-S-Enter.
 keybind = alt+shift+enter=csi:13;4u
 keybind = super+control+shift+alt+arrow_down=resize_split:down,100
