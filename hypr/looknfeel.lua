@@ -1,5 +1,6 @@
 hl.config({
   general = {
+    no_focus_fallback = true, -- Stop at the edge instead of cycling to another tile.
     gaps_in = 2, -- on each window's side, so the space between windows is double
     gaps_out = 4,
     col = { active_border = "rgb(ffffff)" },
@@ -11,7 +12,7 @@ hl.config({
     -- The Dell drops HDMI for a moment on resume, which restarts the lock
     -- screen. Show black meanwhile instead of "lockscreen died". The session
     -- stays locked either way.
-    lockdead_screen_delay = 12000,
+    lockdead_screen_delay = 5000, -- the most Hyprland allows
   },
 })
 

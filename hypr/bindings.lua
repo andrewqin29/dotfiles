@@ -13,9 +13,34 @@ local function send_key(mods, key)
   end, { timeout = 50, type = "oneshot" })
 end
 
+local function has_visible_window(workspace)
+  for _, window in ipairs(workspace and workspace:get_windows() or {}) do
+    if window.mapped and not window.hidden then return true end
+  end
+  return false
+end
+
+-- Move focus as Hyprland does, but never onto a screen with no windows.
+-- Shared with Neovim's Diffview fallback via hyprctl eval.
+function o.focus_visible(direction)
+  local action = hl.dsp.focus({ direction = direction })
+  local target = hl.get_monitor(direction)
+  if not target or target.id == hl.get_active_monitor().id
+    or has_visible_window(target.active_special_workspace or target.active_workspace) then
+    return hl.dispatch(action)
+  end
+
+  -- Scope the fallback override to this dispatch so window moves still work.
+  local previous = hl.get_config("binds.window_direction_monitor_fallback")
+  hl.config({ binds = { window_direction_monitor_fallback = false } })
+  local ok, err = pcall(hl.dispatch, action)
+  hl.config({ binds = { window_direction_monitor_fallback = previous } })
+  if not ok then error(err) end
+end
+
 local function focus(direction)
-  local function run() hl.dispatch(hl.dsp.focus({ direction = direction })) end
-  o.bind_expressions[run] = ('hl.dsp.focus({ direction = "%s" })'):format(direction)
+  local function run() o.focus_visible(direction) end
+  o.bind_expressions[run] = ('o.focus_visible("%s")'):format(direction)
   return run
 end
 
@@ -25,7 +50,7 @@ local function resize(x, y)
   return run
 end
 
--- Send a SUPER key to nvim when it has focus, so it can act inside diffview.
+-- Send a SUPER key to nvim when it has focus, so it can handle the key locally.
 -- nvim does the usual action itself when diffview can't use the key (see
 -- nvim/lua/plugins/diffview.lua).
 local function nvim_or(key, action)
@@ -73,12 +98,12 @@ end
 -- Resize in smaller steps than Omarchy's 100px. Codes 20 and 21 are - and =.
 rebind_held("SUPER + code:20", "Expand window left", nvim_or("minus", resize(-15, 0)))
 rebind_held("SUPER + code:21", "Shrink window left", nvim_or("equal", resize(15, 0)))
-rebind_held("SUPER + SHIFT + code:20", "Shrink window up", resize(0, -15))
-rebind_held("SUPER + SHIFT + code:21", "Expand window down", resize(0, 15))
+rebind_held("SUPER + SHIFT + code:20", "Expand window down", resize(0, 15))
+rebind_held("SUPER + SHIFT + code:21", "Shrink window up", resize(0, -15))
 
 o.bind("SUPER + H", "Focus on left window", nvim_or("H", focus("l")))
-o.rebind("SUPER + J", "Focus on below window", hl.dsp.focus({ direction = "d" })) -- was: toggle window split
-o.rebind("SUPER + K", "Focus on above window", hl.dsp.focus({ direction = "u" })) -- was: keybindings menu
+o.rebind("SUPER + J", "Focus on below window", focus("d")) -- was: toggle window split
+o.rebind("SUPER + K", "Focus on above window", focus("u")) -- was: keybindings menu
 o.rebind("SUPER + L", "Focus on right window", nvim_or("L", focus("r"))) -- was: cycle workspace layout
 
 o.rebind("SUPER + LEFT", "Swap window to the left", hl.dsp.window.swap({ direction = "l" })) -- was: focus left
@@ -130,7 +155,7 @@ local function close_tab_or_window()
 end
 
 o.bind_expressions[close_tab_or_window] = "hl.dsp.window.close()"
-o.rebind("SUPER + W", "Close window (tab in Chrome)", close_tab_or_window) -- was: close window
+o.rebind("SUPER + W", "Close window, Chrome tab or Neovim buffer", nvim_or("W", close_tab_or_window)) -- was: close window
 
 -- As Omarchy's universal paste, except that terminals can paste images too
 -- (see bin/terminal-paste). Dynamic window tags end in "*".
@@ -163,6 +188,8 @@ o.bind("mouse_left", "Volume up 4% (thumb wheel)", { audio = "+4" })
 o.bind("mouse_right", "Volume down 4% (thumb wheel)", { audio = "-4" })
 
 o.bind("SUPER + Y", "Keybindings", "omarchy-menu-keybindings") -- moved from SUPER + K
+
+hl.unbind("SUPER + T") -- toggle window floating/tiling
 
 -- Shortcuts for apps I don't use.
 hl.unbind("SUPER + SHIFT + O") -- Obsidian

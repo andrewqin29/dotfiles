@@ -67,9 +67,13 @@
           "id": "omarchy.power"
         }
       ],
-      "tray": []
+      "tray": [
+        {
+          "id": "superwhisper.panel"
+        }
+      ]
     },
-    "position": "bottom"
+    "position": "top"
   },
   "cloneSourceRestores": [
     "andrewqin29.notifications",
@@ -81,18 +85,19 @@
   ],
   "dock": {
     "pinned": [
-      "org.gnome.Nautilus",
+      "folio",
       "google-chrome",
       "com.mitchellh.ghostty",
       "omacalc",
       "X",
       "YouTube"
     ],
-    "position": "bottom"
+    "position": "bottom",
+    "visibility": "off"
   },
   "idle": {
-    "lock": 0,
-    "screensaver": 600
+    "lock": 1350,
+    "screensaver": 1200
   },
   "plugins": [
     {
