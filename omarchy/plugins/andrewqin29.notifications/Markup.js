@@ -142,6 +142,7 @@ function regroup(row) {
   var app = String(row.app || "")
   var source = String(row.source || "")
   if (app === "omarchy-action" || app === "notify-send") return "toast:" + String(row.key || "")
+  if (row.agent) return "agent:" + row.agent
   if (isBrowser(app) && source && source !== app && hostname(source)) return "web:" + hostname(source)
   return "app:" + slug(app)
 }

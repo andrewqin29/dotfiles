@@ -4,6 +4,7 @@
 .import "Security.js" as Security
 .import "Markup.js" as Markup
 .import "Detect.js" as Detect
+.import "Agents.js" as Agents
 
 var QSIMAGE = /^image:\/\/qsimage\/[0-9]+\/[0-9]+$/
 
@@ -33,6 +34,14 @@ function snapshot(n, key, urgencyEnum) {
   // it announced itself with.
   var id = Markup.identify(raw)
   var found = Detect.scan(id.summary, id.body)
+  // An agent's card is its logo and one line; the response is never kept.
+  var icon = Security.bounded(n.appIcon || named || n.desktopEntry, 256)
+  var agent = Agents.identify(icon, id.summary, id.body)
+  if (agent) {
+    id.summary = Agents.message(agent, id.body)
+    id.body = raw.body = img = ""
+    found = { code: "", codes: "", link: "" }
+  }
   // The hint may arrive as a list, which normalise() would read as no string.
   var argv = Security.parseExecArgv(hints["omarchy-exec-argv"])
   var actions = Security.parseExecActions(hints["omarchy-actions"])
@@ -48,7 +57,8 @@ function snapshot(n, key, urgencyEnum) {
     app: raw.app,
     // Else the desktop-entry hint, which names the app's .desktop file and so,
     // usually, its icon. normalise() drops it when it is a path (Chrome's).
-    appIcon: Security.bounded(n.appIcon || named || n.desktopEntry, 256),
+    appIcon: icon,
+    agent: agent,
     summary: id.summary,
     body: id.body,
     // What the sender sent, so a replay keeps the source anchor.
@@ -65,7 +75,7 @@ function snapshot(n, key, urgencyEnum) {
 }
 
 // The fields an in-place update (replaces_id) must write through to the row.
-var ROLES = ["originalId", "senderPid", "execArgv", "execActions", "glyph", "transient", "app", "appIcon", "summary", "body", "rawBody", "bodyRich",
+var ROLES = ["originalId", "senderPid", "execArgv", "execActions", "glyph", "transient", "app", "appIcon", "agent", "summary", "body", "rawBody", "bodyRich",
              "bodyLine", "source", "groupKey", "image", "urgency",
              "expireTimeout", "duration", "ts",
              "code", "codes", "link"]
@@ -79,14 +89,14 @@ function applyTo(model, index, row) {
 }
 
 // A restored row has no live sender, and its original timeout has long run
-// out. It gets a short grace instead; critical still waits for you.
-var RESTORE_GRACE = 20000
+// out. It gets a fresh 5s instead, critical ones too.
+var RESTORE_GRACE = 5000
 
 // Every field a row can have, with its default. A ListModel fixes its roles
 // from the first row it sees and silently drops keys that row lacked, so every
 // row goes through normalise() and carries every field.
 var SHAPE = {
-  key: "", originalId: 0, senderPid: 0, execArgv: "", execActions: "", glyph: "", transient: false, app: "", appIcon: "", summary: "", body: "",
+  key: "", originalId: 0, senderPid: 0, execArgv: "", execActions: "", glyph: "", transient: false, app: "", appIcon: "", agent: "", summary: "", body: "",
   bodyRich: "", bodyLine: "", rawBody: "", source: "", groupKey: "", image: "",
   code: "", codes: "", link: "",
   urgency: 1, expireTimeout: 0, duration: 0, ts: 0,
@@ -105,6 +115,7 @@ function normalise(row) {
   out.summary = out.summary.slice(0, Security.MAX_SUMMARY)
   out.source = out.source.slice(0, Security.MAX_SOURCE)
   out.appIcon = /^[a-zA-Z0-9_.-]{1,256}$/.test(out.appIcon) ? out.appIcon : ""
+  out.agent = Agents.known(out.agent)
   out.link = Security.safeHttpUrl(out.link)
   out.glyph = Security.safeGlyph(out.glyph)
   var argv = Security.parseExecArgv(out.execArgv)
@@ -132,7 +143,7 @@ function restored(entry) {
   var found = Detect.scan(row.summary, row.body)
   row.link = found.link
   row = normalise(row)
-  row.duration = row.urgency === 2 ? 0 : RESTORE_GRACE
+  row.duration = RESTORE_GRACE
   row.restored = true
   return row
 }
@@ -158,7 +169,7 @@ var HISTORY_ROW_CHARS = 4096
 // What a stored row keeps. Derived text is recomputed on restore; codes,
 // links and images never persist, so a stored row cannot assert a
 // capability.
-var STORED = ["key", "originalId", "senderPid", "execArgv", "execActions", "glyph", "app", "appIcon", "summary", "body",
+var STORED = ["key", "originalId", "senderPid", "execArgv", "execActions", "glyph", "app", "appIcon", "agent", "summary", "body",
               "rawBody", "source", "groupKey", "urgency", "expireTimeout", "duration", "ts"]
 
 function storedSize(row) { return JSON.stringify(row).length }

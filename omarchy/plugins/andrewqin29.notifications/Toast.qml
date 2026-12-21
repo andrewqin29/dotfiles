@@ -1,9 +1,10 @@
 // One notification card. Layout.js decides where it goes and the scene animates
 // it there; the card owns only what happens inside its own edges.
-
-import QtQuick
+//
 // Changed from Omarchy's: a smaller card (300 wide, not 380), with less padding
 // and every font one size down.
+
+import QtQuick
 import QtQuick.Effects
 import Quickshell
 import qs.Commons
@@ -263,7 +264,7 @@ Item {
         readonly property bool lettered: !pictured && !glyphed && !card.anonymous && !card.glyphLed
         // A one-line toast keeps its glyph at text size beside the line.
         readonly property bool compact: glyphed && !card.hasBody
-        readonly property real slot: Style.space(32)
+        readonly property real slot: Style.space(card.row.agent ? 24 : 32)
         width: pictured || lettered ? slot : glyphed ? (compact ? glyphText.implicitWidth : slot) : 0
         height: width > 0 ? (compact ? glyphText.implicitHeight : slot) : 0
         visible: width > 0
@@ -290,7 +291,15 @@ Item {
           }
           return ""
         }
+        // The agent's own mark; white ones have a dark twin for light themes.
+        readonly property string agentMark: {
+          var agent = String(card.row.agent || "")
+          if (!agent) return ""
+          var light = agent !== "claude" && Util.luminance(Commons.Color.notifications.background) >= 0.5
+          return Qt.resolvedUrl("assets/" + agent + (light ? "-light" : "") + ".svg").toString()
+        }
         readonly property var sources: {
+          if (agentMark) return [agentMark]
           var appsRevision = DesktopEntries.applications.values.length
           var want = Icons.candidates(card.row)
           var found = [sent,

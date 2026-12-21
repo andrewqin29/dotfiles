@@ -11,14 +11,13 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import Quickshell.Services.Notifications
 import qs.Commons
-import qs.Commons as Commons
 
 import "Store.js" as Store
 import "Security.js" as Security
 import "Layout.js" as Layout
 import "Markup.js" as Markup
 import "Delivery.js" as Delivery
-import "Icons.js" as Icons
+import "Agents.js" as Agents
 
 Item {
   id: service
@@ -75,6 +74,15 @@ Item {
     return Delivery.deckMargins(barPosition, Delivery.barThickness(barRef, screenName, defaultBarSize), Style.gapsOut)
   }
   readonly property int notificationWidth: Style.space(300)
+  // An agent's card is one short line. The deck is only as wide as its widest
+  // card, so the empty space beside a narrow one still takes clicks through.
+  readonly property int agentWidth: Style.space(190)
+  readonly property int deckWidth: {
+    layoutRevision
+    for (var i = 0; i < toasts.count; i++)
+      if (!toasts.get(i).agent) return notificationWidth
+    return toasts.count > 0 ? agentWidth : notificationWidth
+  }
 
   // ---------------------------------------------------- fullscreen windows
   //
@@ -138,17 +146,7 @@ Item {
   }
 
   // ------------------------------------------------------------- lifetime
-  readonly property int lowDuration: 5000
-  readonly property int normalDuration: 8000
-  readonly property int maxDuration: 30000
-
-  // Critical waits for you. Everything else gets at least its urgency's
-  // minimum, stretched up to 30s when the sender asks for longer.
-  function durationFor(urgency, requested) {
-    if (urgency === NotificationUrgency.Critical) return 0
-    var base = urgency === NotificationUrgency.Low ? lowDuration : normalDuration
-    return Math.min(maxDuration, Math.max(base, requested > 0 ? requested : 0))
-  }
+  readonly property int toastDuration: 5000
 
   // ------------------------------------------------------------- state
   //
@@ -576,13 +574,11 @@ Item {
 
   // ------------------------------------------------------------- arrival
   function handleNotification(notification) {
-    // Changed from Omarchy's: a new Claude Code notification replaces the one
-    // already on screen, so they don't pile up while you're away.
-    if (String(notification.summary || "") === "Claude Code" && !keyForOriginal(notification.id)) {
-      var stale = []
-      for (var c = 0; c < toasts.count; c++)
-        if (String(toasts.get(c).summary || "") === "Claude Code") stale.push(String(toasts.get(c).key))
-      if (stale.length) closeToasts(stale, "replaced", true)
+    // Changed from Omarchy's: no card for the agent you are looking at.
+    var front = Hyprland.activeToplevel
+    if (front && Agents.watching(notification.summary, (front.lastIpcObject || {})["class"], front.title)) {
+      notification.tracked = false
+      return
     }
 
     // Replacements reuse the same slot, including before its first insertion.
@@ -597,7 +593,16 @@ Item {
     notification.tracked = true
 
     var row = Store.snapshot(notification, key, NotificationUrgency)
-    row.duration = durationFor(notification.urgency, row.expireTimeout)
+    row.duration = toastDuration
+
+    // Changed from Omarchy's: a new Claude Code notification replaces the one
+    // already on screen, so they don't pile up while you're away.
+    if (row.agent === "claude") {
+      var stale = []
+      for (var c = 0; c < toasts.count; c++)
+        if (toasts.get(c).agent === "claude" && String(toasts.get(c).key) !== key) stale.push(String(toasts.get(c).key))
+      if (stale.length) closeToasts(stale, "replaced", true)
+    }
 
     var previous = refs[key]
     refs[key] = notification
@@ -1388,7 +1393,7 @@ Item {
     if (!reserveLive(key)) return
     var row = Store.normalise({ key: key, app: "omarchy-action", summary: summary, glyph: "\u{f009a}",
                                 urgency: NotificationUrgency.Low, ts: Date.now() / 1000 })
-    row.duration = lowDuration
+    row.duration = toastDuration
     row.restored = true
     showRow(row)
   }
@@ -1554,8 +1559,8 @@ Item {
 
         Item {
           id: deck
-          x: clipper.motionInset
-          width: service.notificationWidth
+          x: clipper.motionInset + service.notificationWidth - width
+          width: service.deckWidth
           height: service.deckHeight
 
           // One hover region over the whole deck, so crossing between cards does
@@ -1634,7 +1639,8 @@ Item {
               required property var model
               row: model
               scene: service
-              cardWidth: deck.width
+              cardWidth: model.agent ? service.agentWidth : deck.width
+              x: deck.width - width
               place: service.placements[model.key]
                      || ({ y: 0, scale: 1, opacity: 0, z: 1, front: false, hidden: true })
               hovered: service.keyboardMode ? service.keyboardKey === model.key : service.hoverKey === model.key
@@ -1653,7 +1659,9 @@ Item {
                         && service.openDeck === Layout.groupKeyFor(model)
               // Hover opens the body only when there is nothing else to open.
               sole: toasts.count === 1
-              paused: service.expanded
+              // Changed from Omarchy's: hovering does not hold a card past its 5s;
+              // only stepping through them with the keyboard does.
+              paused: service.keyboardMode
 
               drawnHeight: service.at(model.key, "height")
               // A hidden output collapses child visibility; its measurements
