@@ -96,8 +96,8 @@
     "visibility": "off"
   },
   "idle": {
-    "lock": 1350,
-    "screensaver": 1200
+    "lock": 1200,
+    "screensaver": 600
   },
   "plugins": [
     {
