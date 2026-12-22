@@ -1,11 +1,11 @@
--- Paste a screenshot into markdown: SUPER + V (Ctrl+V when the clipboard holds
+-- Paste a screenshot into markdown or a note (.nd): SUPER + V (Ctrl+V when the clipboard holds
 -- an image, see ~/dotfiles/bin/terminal-paste) saves the image as a PNG in an
 -- images/ folder beside the file and inserts a link to it, which snacks.nvim
--- then shows (sized and centered by notedown). With text on
--- the clipboard, Ctrl+V does what it always does.
+-- then shows, or notedown in a note. With text on the clipboard, Ctrl+V does
+-- what it always does.
 return {
   "HakonHarnes/img-clip.nvim",
-  ft = { "markdown" },
+  ft = { "markdown", "notedown" },
   opts = {
     default = {
       dir_path = "images",
@@ -18,6 +18,7 @@ return {
     },
     filetypes = {
       markdown = { template = "![]($FILE_PATH)" },
+      notedown = { template = "![]($FILE_PATH)" },
     },
   },
   config = function(_, opts)
@@ -39,13 +40,13 @@ return {
       end, { buffer = buf, desc = "Paste image from clipboard" })
     end
     vim.api.nvim_create_autocmd("FileType", {
-      pattern = "markdown",
+      pattern = { "markdown", "notedown" },
       group = vim.api.nvim_create_augroup("dotfiles.img_clip", { clear = true }),
       callback = function(ev) map(ev.buf) end,
     })
-    -- This loads on the first markdown file, after its FileType event.
+    -- This loads on the first of these files, after its FileType event.
     for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-      if vim.bo[buf].filetype == "markdown" then map(buf) end
+      if vim.tbl_contains({ "markdown", "notedown" }, vim.bo[buf].filetype) then map(buf) end
     end
   end,
 }
