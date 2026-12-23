@@ -4,6 +4,7 @@
 --   :reach old new  the same, confirming each one
 --   :term           toggle the floating terminal
 --   :err            focus the diagnostics panel
+--   :reload         start Neovim again in place, with the same files open
 --   :e, :e!         reload the file as usual, and the file explorer with it
 
 local function replace_command(name, extra_flags)
@@ -31,6 +32,7 @@ replace_command("Rall", "")
 replace_command("Reach", "c")
 
 vim.api.nvim_create_user_command("FloatTerm", function() require("config.float_term").toggle() end, {})
+vim.api.nvim_create_user_command("Reload", require("config.reload"), {})
 vim.api.nvim_create_user_command("Diagnostics", function() require("config.diagnostics").focus() end, {})
 
 local function refresh_explorer()
@@ -39,7 +41,7 @@ end
 
 -- Expanded only when typed bare, so `:term htop` is still Neovim's own. Notedown
 -- maps Enter the same way; everything else goes on to it.
-local bare_aliases = { term = "FloatTerm", err = "Diagnostics" }
+local bare_aliases = { term = "FloatTerm", err = "Diagnostics", reload = "Reload" }
 local reloads = { e = true, ["e!"] = true, edit = true, ["edit!"] = true }
 local notedown_enter = vim.fn.maparg("<CR>", "c", false, true).callback
 vim.keymap.set("c", "<CR>", function()
