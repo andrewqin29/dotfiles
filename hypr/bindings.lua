@@ -145,6 +145,22 @@ for _, side in ipairs({
   o.bind("SUPER + MOD3 + " .. side.key, "New Chrome " .. side.name, split(side.direction, launch_chrome))
 end
 
+-- Incognito to the right of a focused Chrome window, the editor elsewhere.
+local editor = "omarchy-launch-editor"
+local open_incognito = split("r", function() hl.exec_cmd(chrome .. " --incognito") end)
+
+local function incognito_or_editor()
+  local window = hl.get_active_window()
+  if window and window.class == "google-chrome" then
+    open_incognito()
+  else
+    hl.exec_cmd(editor)
+  end
+end
+
+o.bind_commands[incognito_or_editor] = editor
+o.rebind("SUPER + SHIFT + N", "Editor, or Chrome incognito to the right", incognito_or_editor) -- was: editor
+
 local function close_tab_or_window()
   local window = hl.get_active_window()
   if window and window.class == "google-chrome" then
@@ -156,6 +172,21 @@ end
 
 o.bind_expressions[close_tab_or_window] = "hl.dsp.window.close()"
 o.rebind("SUPER + W", "Close window, Chrome tab or Neovim buffer", nvim_or("W", close_tab_or_window)) -- was: close window
+
+-- Chrome's CTRL + SHIFT + T, which reopens the last closed tab or window.
+local activity = "omarchy-launch-tui btop"
+
+local function reopen_tab_or_activity()
+  local window = hl.get_active_window()
+  if window and window.class == "google-chrome" then
+    send_key("CTRL SHIFT", "T")
+  else
+    hl.exec_cmd(activity)
+  end
+end
+
+o.bind_commands[reopen_tab_or_activity] = activity
+o.rebind("SUPER + SHIFT + T", "Activity, or reopen closed Chrome tab", reopen_tab_or_activity) -- was: activity
 
 -- As Omarchy's universal paste, except that terminals can paste images too
 -- (see bin/terminal-paste). Dynamic window tags end in "*".
