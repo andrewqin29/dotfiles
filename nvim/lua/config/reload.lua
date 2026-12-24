@@ -24,10 +24,10 @@ end
 
 local M = {}
 
--- Runs a command after the plugins that load last (on VeryLazy), as the tab bar would show
--- itself again.
-function M.when_loaded(command)
-  local function run() vim.schedule(function() vim.cmd(command) end) end
+-- Shows a note in its mode again (nil is the normal one), after the plugins that load last (on
+-- VeryLazy), as the tab bar would show itself again.
+function M.show_note(mode)
+  local function run() vim.schedule(function() require("notedown.reading").show(mode) end) end
   if vim.g.did_very_lazy then return run() end
   vim.api.nvim_create_autocmd("User", { pattern = "VeryLazy", once = true, callback = run })
 end
@@ -46,8 +46,10 @@ function M.reload()
   local after = {}
   local ok, reading = pcall(require, "notedown.reading")
   local mode, note
-  if ok and reading.command then mode, note = reading.command() end
-  if mode then after[1] = ("require('config.reload').when_loaded(%q)"):format(mode) end
+  if ok and reading.show then mode, note = reading.command() end
+  if mode or ok and reading.show and vim.bo.filetype == "notedown" then
+    after[1] = ("require('config.reload').show_note(%s)"):format(mode and ("%q"):format(mode) or "nil")
+  end
 
   require("config.editor_window").focus()
   if note then vim.api.nvim_set_current_win(note) end
