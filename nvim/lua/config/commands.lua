@@ -32,7 +32,7 @@ replace_command("Rall", "")
 replace_command("Reach", "c")
 
 vim.api.nvim_create_user_command("FloatTerm", function() require("config.float_term").toggle() end, {})
-vim.api.nvim_create_user_command("Reload", require("config.reload"), {})
+vim.api.nvim_create_user_command("Reload", require("config.reload").reload, {})
 vim.api.nvim_create_user_command("Diagnostics", function() require("config.diagnostics").focus() end, {})
 
 local function refresh_explorer()

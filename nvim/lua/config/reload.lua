@@ -1,6 +1,7 @@
 -- :reload: start Neovim again in place, for changes to the config, plugins or Neovim itself,
 -- with the same files, splits, tabs and cursor. It's Neovim's own :restart, which keeps those
 -- in a session. Panels aren't files, so they're closed for it; the file explorer comes back.
+-- A note stays in the mode it's in (:read, :raw or :live).
 
 -- What a session keeps: no terminals or windows with nothing in them.
 vim.opt.sessionoptions = { "buffers", "curdir", "folds", "help", "tabpages", "winsize" }
@@ -21,7 +22,17 @@ local function in_the_way()
   return unsaved, running
 end
 
-return function()
+local M = {}
+
+-- Runs a command after the plugins that load last (on VeryLazy), as the tab bar would show
+-- itself again.
+function M.when_loaded(command)
+  local function run() vim.schedule(function() vim.cmd(command) end) end
+  if vim.g.did_very_lazy then return run() end
+  vim.api.nvim_create_autocmd("User", { pattern = "VeryLazy", once = true, callback = run })
+end
+
+function M.reload()
   local unsaved, running = in_the_way()
   if #unsaved > 0 then
     vim.notify("Not reloaded, unsaved changes: " .. table.concat(unsaved, ", ") .. " (:wa saves all)", vim.log.levels.WARN)
@@ -31,7 +42,15 @@ return function()
     return
   end
 
+  -- What to run afterwards.
+  local after = {}
+  local ok, reading = pcall(require, "notedown.reading")
+  local mode, note
+  if ok and reading.command then mode, note = reading.command() end
+  if mode then after[1] = ("require('config.reload').when_loaded(%q)"):format(mode) end
+
   require("config.editor_window").focus()
+  if note then vim.api.nvim_set_current_win(note) end
   local explorer = false
   for _, win in ipairs(vim.api.nvim_list_wins()) do
     if vim.api.nvim_win_is_valid(win) then
@@ -43,5 +62,8 @@ return function()
   end
   -- (! is for shells in terminals: nothing is unsaved)
   -- (required, as its command isn't there until it's loaded)
-  vim.cmd("restart +qall! " .. (explorer and "lua require('neo-tree.command').execute({ action = 'show' })" or ""))
+  if explorer then after[#after + 1] = "require('neo-tree.command').execute({ action = 'show' })" end
+  vim.cmd("restart +qall! " .. (#after > 0 and "lua " .. table.concat(after, " ") or ""))
 end
+
+return M
