@@ -52,11 +52,13 @@ end
 
 -- Send a SUPER key to nvim when it has focus, so it can handle the key locally.
 -- nvim does the usual action itself when diffview can't use the key (see
--- nvim/lua/plugins/diffview.lua).
-local function nvim_or(key, action)
+-- nvim/lua/plugins/diffview.lua). Over SSH it can't, so it only gets the key if
+-- even_over_ssh is set.
+local function nvim_or(key, action, even_over_ssh)
   local function run()
     local window = hl.get_active_window()
-    if window and window.class == "com.mitchellh.ghostty" and (window.title or ""):match("^nvim") then
+    local title = window and window.class == "com.mitchellh.ghostty" and window.title or ""
+    if title:match("^nvim") and (even_over_ssh or not title:match("^nvim %(ssh%)")) then
       send_key("SUPER", key)
     else
       action()
@@ -171,7 +173,7 @@ local function close_tab_or_window()
 end
 
 o.bind_expressions[close_tab_or_window] = "hl.dsp.window.close()"
-o.rebind("SUPER + W", "Close window, Chrome tab or Neovim buffer", nvim_or("W", close_tab_or_window)) -- was: close window
+o.rebind("SUPER + W", "Close window, Chrome tab or Neovim buffer", nvim_or("W", close_tab_or_window, true)) -- was: close window
 
 -- Chrome's CTRL + SHIFT + T, which reopens the last closed tab or window.
 local activity = "omarchy-launch-tui btop"

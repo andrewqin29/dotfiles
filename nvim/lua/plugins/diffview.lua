@@ -13,6 +13,14 @@
 -- move between its panes and -/= move the divider between the two sides of the
 -- diff. Anywhere else, or at the edge of diffview, the key goes back to Hyprland
 -- and does what it does outside nvim.
+--
+-- Over SSH, this nvim can't reach the Hyprland it's displayed on. Its title says
+-- so, and Hyprland keeps these keys (CTRL + W, then H/L, moves between panes).
+local over_ssh = vim.env.SSH_CONNECTION ~= nil
+
+local function hyprctl(...)
+  if not over_ssh then vim.system({ "hyprctl", ... }) end
+end
 
 local function in_diffview()
   local lib = package.loaded["diffview.lib"]
@@ -24,7 +32,7 @@ local function super_move(direction, hypr_direction)
     if in_diffview() and vim.fn.winnr(direction) ~= vim.fn.winnr() then
       vim.cmd.wincmd(direction)
     else
-      vim.system({ "hyprctl", "eval", ('o.focus_visible("%s")'):format(hypr_direction) })
+      hyprctl("eval", ('o.focus_visible("%s")'):format(hypr_direction))
     end
   end
 end
@@ -42,7 +50,7 @@ local function super_divider(columns, hypr_pixels)
       vim.api.nvim_win_set_width(windows[1], vim.api.nvim_win_get_width(windows[1]) + columns)
     else
       local resize = ("hl.dsp.window.resize({ x = %d, y = 0, relative = true })"):format(hypr_pixels)
-      vim.system({ "hyprctl", "dispatch", resize })
+      hyprctl("dispatch", resize)
     end
   end
 end
@@ -194,7 +202,7 @@ return {
   },
   init = function()
     vim.opt.title = true
-    vim.opt.titlestring = "nvim %t"
+    vim.opt.titlestring = over_ssh and "nvim (ssh) %t" or "nvim %t"
     -- Changed lines get only the line background, with no highlight of the
     -- changed characters within them.
     vim.opt.diffopt = vim.tbl_filter(function(item)
