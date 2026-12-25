@@ -199,7 +199,7 @@ return {
     -- changed characters within them.
     vim.opt.diffopt = vim.tbl_filter(function(item)
       return not vim.startswith(item, "inline:")
-    end, vim.opt.diffopt:get())
+    end, vim.split(vim.o.diffopt, ","))
     vim.opt.diffopt:append("inline:none")
     local resize_modes = { "n", "i", "v" }
     local focus_modes = { "n", "i", "v", "t" }
