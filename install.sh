@@ -81,7 +81,7 @@ nvim --headless "+Lazy! restore" +qa
 
 echo "== Desktop"
 omarchy theme set vantablack
-omarchy theme bg set ~/.config/omarchy/backgrounds/vantablack/creation_of_adam-braille-256x64.png
+omarchy theme bg set ~/.config/omarchy/backgrounds/vantablack/creation_of_adam-red-shift.png
 omarchy restart shell
 hyprctl reload
 
