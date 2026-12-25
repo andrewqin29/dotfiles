@@ -196,8 +196,8 @@ return {
   cmd = { "DiffviewOpen", "DiffviewClose", "DiffviewFileHistory", "DiffviewToggleFiles" },
   keys = {
     { "<leader>gd", "<cmd>DiffviewOpen<CR>", desc = "Git: changes (diffview)" },
-    { "<leader>gh", "<cmd>DiffviewFileHistory %<CR>", desc = "Git: file history" },
-    { "<leader>gH", "<cmd>DiffviewFileHistory<CR>", desc = "Git: repo history" },
+    { "<leader>gc", "<cmd>DiffviewFileHistory<CR>", desc = "Git: repo commits" },
+    { "<leader>gC", "<cmd>DiffviewFileHistory %<CR>", desc = "Git: file commits" },
     { "<leader>gq", "<cmd>DiffviewClose<CR>", desc = "Git: close diffview" },
   },
   init = function()
