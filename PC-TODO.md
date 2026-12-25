@@ -36,6 +36,40 @@ through this on the PC, then delete this file.
   too (`mv ~/dev ~/Dev`, if `~/Dev` doesn't exist), remove the `~/dev` fallbacks
   in `bash/bashrc` and `nvim/lua/plugins/notedown.lua`.
 
+## Add the PC to the laptop and icebox
+
+Icebox is the T480s at home: 40 GB of memory, always on. Work only moves down:
+
+    laptop -> PC -> icebox      (the laptop can also send straight to icebox)
+
+- **Laptop**: light edits and small tasks. Never receives work.
+- **PC**: light edits and small tasks, 16 GB of memory and little storage. Sends
+  heavy work to icebox, never to the laptop.
+- **Icebox**: builds, big test suites and long tasks. Sends work nowhere.
+
+Before starting, commit and push unfinished work in every project on the PC, and
+rename `~/dev` to `~/Dev` (above). An agent can do most of this:
+
+1. **Tailscale**: `sudo pacman -S --needed tailscale`, then
+   `sudo systemctl enable --now tailscaled` and `sudo tailscale up --ssh`. Use the
+   same account as the laptop and icebox.
+2. **SSH key**: make one on the PC (`ssh-keygen -t ed25519`). Add it to GitHub,
+   GitLab and icebox.
+3. **Shortcuts**: copy the `t480s icebox` entry from the laptop's `~/.ssh/config`
+   to the PC. Add a `pc` entry on the laptop.
+4. **T3 Code**: install it on the PC. Run `t3 pair` on icebox, then on the PC add
+   it under Settings > Environments, and link it so agents can send work there.
+   Do the same from the laptop to the PC. Never link anything to the laptop.
+5. **Agent rules**: copy `~/.agents/AGENTS.md` from the laptop. Under "Machines",
+   add the PC between the laptop and icebox, with its `uname -n` and:
+   - It sends builds, big test suites, containers and benchmarks to icebox.
+   - Keep large dependencies and build output off it, since storage is limited.
+   - The laptop uses it for heavy work only when asked. Icebox is the default.
+
+   Copy the finished file to all three computers.
+6. **Test**: from the PC, `ssh icebox uname -n` works. From the laptop,
+   `ssh pc uname -n` works. From the PC and icebox, SSH to the laptop is refused.
+
 ## To decide: one file, so both computers get the same
 
 | Setting | PC before | Now (from the Mac) | File |
